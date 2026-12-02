@@ -101,6 +101,7 @@ export function Header({ onOpenPricing }: HeaderProps) {
 
   useEffect(() => {
     const sections = navLinks
+      .filter((link) => link.href.startsWith("#"))
       .map((link) =>
         document.querySelector<HTMLElement>(link.href),
       )

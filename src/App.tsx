@@ -17,8 +17,13 @@ import {
   PricingModal,
   Presentation,
 } from "@/components";
+
 import { useRevealAll } from "@/hooks/use-reveal";
 import { useEffect, useRef, useState } from "react";
+import { Route, Routes } from "react-router-dom";
+import LetterToGod from "@/pages/LetterToGod";
+import { CartaParaDeus } from "@/components/site/CartaParaDeus";
+
 
 function ScrollProgress() {
   const progressRef = useRef<HTMLDivElement>(null);
@@ -96,7 +101,7 @@ function BrandIntro() {
   );
 }
 
-function App() {
+function HomePage() {
   useRevealAll();
 
   const [pricingModalOpen, setPricingModalOpen] = useState(false);
@@ -137,6 +142,8 @@ function App() {
         <Courses />
 
         <Ebook />
+        
+        <CartaParaDeus />
 
         <HowItWorks onOpenPricing={openPricing} />
 
@@ -152,6 +159,19 @@ function App() {
         onClose={closePricing}
       />
     </>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route
+        path="/carta-para-deus"
+        element={<LetterToGod />}
+      />
+
+      <Route path="/*" element={<HomePage />} />
+    </Routes>
   );
 }
 

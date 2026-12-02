@@ -40,6 +40,7 @@ export const navLinks = [
   { label: "Planos", href: "#planos" },
   { label: "Cursos", href: "#outros-cursos" },
   { label: "Livro", href: "#ebook-devocional-fe" },
+  { label: "Uma Carta para Deus", href: "/carta-para-deus" },
   { label: "Evanio Vale", href: "#evanio" },
   { label: "FAQ", href: "#faq" },
 ];
