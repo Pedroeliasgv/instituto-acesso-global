@@ -25,6 +25,10 @@ export { Courses } from "./site/Courses";
 
 export { Ebook } from "./site/Ebook";
 
+export { IntimusProduct } from "./site/IntimusProduct";
+
+export { PublicationsMarquee } from "./site/PublicationsMarquee";
+
 export {
   Cta,
   Eyebrow,
