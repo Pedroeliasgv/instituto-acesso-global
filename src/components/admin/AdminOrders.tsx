@@ -1,6 +1,14 @@
 
-import { useState } from "react";
-import { ArrowLeft, Download, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  Download,
+  Search,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
 export type AdminOrder = {
   id: string;
@@ -35,19 +43,45 @@ export type AdminOrder = {
 type Props = {
   orders: AdminOrder[];
   onSaveShipping: (order: AdminOrder) => Promise<void>;
+  onBulkSaveShipping: (ids: string[], status: string) => Promise<void>;
+  onBulkDelete: (ids: string[]) => Promise<number>;
   onExport: (orders: AdminOrder[]) => void;
 };
+
+type SortOption =
+  | "newest"
+  | "oldest"
+  | "highest"
+  | "lowest"
+  | "name-asc"
+  | "name-desc"
+  | "payment"
+  | "shipping";
 
 export default function AdminOrders({
   orders,
   onSaveShipping,
+  onBulkSaveShipping,
+  onBulkDelete,
   onExport,
 }: Props) {
   const [search, setSearch] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [shippingFilter, setShippingFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
+
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [selected, setSelected] = useState<AdminOrder | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
   const [saving, setSaving] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const [bulkStatus, setBulkStatus] = useState("shipped");
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -60,21 +94,170 @@ export default function AdminOrders({
   const date = (value: string) =>
     new Date(value).toLocaleString("pt-BR");
 
-  const filtered = orders.filter((order) => {
+  const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
-    const matchesSearch =
-      !term ||
-      order.customer_name.toLowerCase().includes(term) ||
-      order.customer_email.toLowerCase().includes(term) ||
-      order.id.toLowerCase().includes(term);
+    const result = orders.filter((order) => {
+      const matchesSearch =
+        !term ||
+        order.customer_name.toLowerCase().includes(term) ||
+        order.customer_email.toLowerCase().includes(term) ||
+        order.id.toLowerCase().includes(term);
 
-    return (
-      matchesSearch &&
-      (paymentFilter === "all" || order.payment_status === paymentFilter) &&
-      (shippingFilter === "all" || order.shipping_status === shippingFilter)
+      return (
+        matchesSearch &&
+        (paymentFilter === "all" ||
+          order.payment_status === paymentFilter) &&
+        (shippingFilter === "all" ||
+          order.shipping_status === shippingFilter)
+      );
+    });
+
+    const paymentOrder: Record<string, number> = {
+      paid: 1,
+      pending: 2,
+      failed: 3,
+      refunded: 4,
+      disputed: 5,
+    };
+
+    const shippingOrder: Record<string, number> = {
+      pending: 1,
+      shipped: 2,
+      delivered: 3,
+    };
+
+    return [...result].sort((a, b) => {
+      switch (sortBy) {
+        case "oldest":
+          return (
+            new Date(a.created_at).getTime() -
+            new Date(b.created_at).getTime()
+          );
+
+        case "highest":
+          return b.total - a.total;
+
+        case "lowest":
+          return a.total - b.total;
+
+        case "name-asc":
+          return a.customer_name.localeCompare(
+            b.customer_name,
+            "pt-BR"
+          );
+
+        case "name-desc":
+          return b.customer_name.localeCompare(
+            a.customer_name,
+            "pt-BR"
+          );
+
+        case "payment":
+          return (
+            (paymentOrder[a.payment_status] ?? 99) -
+            (paymentOrder[b.payment_status] ?? 99)
+          );
+
+        case "shipping":
+          return (
+            (shippingOrder[a.shipping_status] ?? 99) -
+            (shippingOrder[b.shipping_status] ?? 99)
+          );
+
+        case "newest":
+        default:
+          return (
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime()
+          );
+      }
+    });
+  }, [orders, search, paymentFilter, shippingFilter, sortBy]);
+
+  const pageCount = Math.max(
+    1,
+    Math.ceil(filtered.length / pageSize)
+  );
+
+  const paginated = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const firstItem =
+    filtered.length === 0
+      ? 0
+      : (currentPage - 1) * pageSize + 1;
+
+  const lastItem = Math.min(
+    currentPage * pageSize,
+    filtered.length
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, paymentFilter, shippingFilter, sortBy, pageSize]);
+
+  useEffect(() => {
+    if (currentPage > pageCount) {
+      setCurrentPage(pageCount);
+    }
+  }, [currentPage, pageCount]);
+
+  const allPageSelected =
+    paginated.length > 0 &&
+    paginated.every((order) => selectedIds.has(order.id));
+
+  const selectedOrders = orders.filter((order) =>
+    selectedIds.has(order.id)
+  );
+
+  const selectedOnlyPending =
+    selectedOrders.length > 0 &&
+    selectedOrders.every(
+      (order) => order.payment_status === "pending"
     );
-  });
+
+  function toggleOrder(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      return next;
+    });
+
+    setMessage("");
+    setError("");
+  }
+
+  function toggleAllFiltered() {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+
+      if (allPageSelected) {
+        paginated.forEach((order) => next.delete(order.id));
+      } else {
+        paginated.forEach((order) => next.add(order.id));
+      }
+
+      return next;
+    });
+
+    setMessage("");
+    setError("");
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+    setMessage("");
+    setError("");
+  }
 
   const paymentLabel = (status: string) => {
     const labels: Record<string, string> = {
@@ -82,8 +265,9 @@ export default function AdminOrders({
       pending: "Pendente",
       failed: "Falhou",
       refunded: "Reembolsado",
-    disputed: "Em contestação",
+      disputed: "Em contestação",
     };
+
     return labels[status] || status;
   };
 
@@ -93,6 +277,7 @@ export default function AdminOrders({
       shipped: "Enviado",
       delivered: "Entregue",
     };
+
     return labels[status] || status;
   };
 
@@ -108,12 +293,103 @@ export default function AdminOrders({
       setMessage("Informações de envio salvas.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Não foi possível salvar."
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar."
       );
     } finally {
       setSaving(false);
     }
   }
+
+  async function saveBulkShipping() {
+    const ids = Array.from(selectedIds);
+
+    if (ids.length === 0) return;
+
+    const confirmed = window.confirm(
+      `Alterar o status de envio de ${ids.length} pedido(s)?`
+    );
+
+    if (!confirmed) return;
+
+    setBulkSaving(true);
+    setMessage("");
+    setError("");
+
+    try {
+      await onBulkSaveShipping(ids, bulkStatus);
+
+      setSelectedIds(new Set());
+      setMessage("Pedidos atualizados com sucesso.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível atualizar os pedidos."
+      );
+    } finally {
+      setBulkSaving(false);
+    }
+  }
+
+  async function deleteBulkOrders() {
+    const ids = Array.from(selectedIds);
+
+    if (ids.length === 0) return;
+
+    const nonPending = selectedOrders.filter(
+      (order) => order.payment_status !== "pending"
+    );
+
+    if (nonPending.length > 0) {
+      setError(
+        "Selecione somente pedidos pendentes para realizar a exclusão."
+      );
+      return;
+    }
+
+    if (selectedOrders.length !== ids.length) {
+      setError(
+        "Não foi possível localizar todos os pedidos. Atualize a lista."
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `ATENÇÃO: Você está prestes a excluir ${ids.length} pedido(s) pendente(s) permanentemente do banco de dados.\n\nEssa ação não cancela cobranças ou checkouts no Asaas e não pode ser desfeita.\n\nDeseja continuar?`
+    );
+
+    if (!confirmed) return;
+
+    setBulkDeleting(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const deleted = await onBulkDelete(ids);
+
+      setSelectedIds(new Set());
+      setMessage(`${deleted} pedido(s) excluído(s) com sucesso.`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível excluir os pedidos."
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
+  const inputClass =
+    "w-full rounded-xl bg-[#171717] border border-white/[0.09] px-4 py-3 text-sm text-white outline-none transition-colors focus:border-white/25 focus:ring-2 focus:ring-white/[0.06] [color-scheme:dark]";
+
+  const selectClass =
+    `${inputClass} cursor-pointer`;
+
+  const buttonClass =
+    "rounded-xl border border-white/[0.10] px-4 py-2.5 text-sm text-white/70 hover:bg-white/[0.06] hover:text-white transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed";
 
   if (selected) {
     const update = (values: Partial<AdminOrder>) =>
@@ -127,29 +403,32 @@ export default function AdminOrders({
             setMessage("");
             setError("");
           }}
-          className="flex items-center gap-2 text-sm text-white/50 hover:text-white"
+          className="flex items-center gap-2 text-sm text-white/50 hover:text-white transition-colors"
         >
-          <ArrowLeft size={17} /> Voltar aos pedidos
+          <ArrowLeft size={17} />
+          Voltar aos pedidos
         </button>
 
         <div>
-          <h2 className="text-3xl">{selected.customer_name}</h2>
+          <h2 className="text-3xl font-medium tracking-tight">
+            {selected.customer_name}
+          </h2>
           <p className="text-xs text-white/40 mt-2 break-all">
             Pedido #{selected.id}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="border border-white/10 p-6">
-            <h3 className="text-lg mb-4">Comprador</h3>
+          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
+            <h3 className="text-lg font-medium mb-4">Comprador</h3>
             <Info label="Nome" value={selected.customer_name} />
             <Info label="E-mail" value={selected.customer_email} />
             <Info label="Telefone" value={selected.customer_phone} />
             <Info label="CPF" value={selected.customer_cpf} />
           </section>
 
-          <section className="border border-white/10 p-6">
-            <h3 className="text-lg mb-4">Entrega</h3>
+          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
+            <h3 className="text-lg font-medium mb-4">Entrega</h3>
             <Info label="CEP" value={selected.zip_code} />
             <Info label="Rua" value={selected.street} />
             <Info label="Número" value={selected.number} />
@@ -159,27 +438,25 @@ export default function AdminOrders({
             <Info label="Estado" value={selected.state} />
           </section>
 
-          <section className="border border-white/10 p-6">
-            <h3 className="text-lg mb-4">Resumo do pedido</h3>
+          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
+            <h3 className="text-lg font-medium mb-4">
+              Resumo do pedido
+            </h3>
             <Info label="Produto" value="Livro Intimus" />
             <Info label="Quantidade" value={selected.quantity} />
             <Info label="Valor unitário" value={money(selected.unit_price)} />
-            <Info
-              label="Frete"
-              value={money(selected.shipping_price)}
-            />
+            <Info label="Frete" value={money(selected.shipping_price)} />
             <Info label="Total" value={money(selected.total)} />
-            <Info
-              label="Pagamento"
-              value={paymentLabel(selected.payment_status)}
-            />
+            <Info label="Pagamento" value={paymentLabel(selected.payment_status)} />
             <Info label="Método" value={selected.payment_method} />
             <Info label="Data" value={date(selected.created_at)} />
             <Info label="Cobrança Asaas" value={selected.asaas_payment_id} />
           </section>
 
-          <section className="border border-white/10 p-6">
-            <h3 className="text-lg mb-4">Informações de envio</h3>
+          <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
+            <h3 className="text-lg font-medium mb-4">
+              Informações de envio
+            </h3>
 
             <Info
               label="Transportadora"
@@ -189,10 +466,13 @@ export default function AdminOrders({
             <label className="block text-sm text-white/50 mb-2 mt-5">
               Status do envio
             </label>
+
             <select
               value={selected.shipping_status || "pending"}
-              onChange={(e) => update({ shipping_status: e.target.value })}
-              className="w-full bg-[#151515] border border-white/15 p-3 text-sm"
+              onChange={(e) =>
+                update({ shipping_status: e.target.value })
+              }
+              className={selectClass}
             >
               <option value="pending">Aguardando envio</option>
               <option value="shipped">Enviado</option>
@@ -202,26 +482,33 @@ export default function AdminOrders({
             <label className="block text-sm text-white/50 mb-2 mt-4">
               Código de rastreamento
             </label>
+
             <input
               value={selected.tracking_code || ""}
-              onChange={(e) => update({ tracking_code: e.target.value })}
+              onChange={(e) =>
+                update({ tracking_code: e.target.value })
+              }
               placeholder="Código de rastreamento"
-              className="w-full bg-[#151515] border border-white/15 p-3 text-sm"
+              className={inputClass}
             />
 
             <label className="block text-sm text-white/50 mb-2 mt-4">
               Link de rastreamento
             </label>
+
             <input
               value={selected.tracking_url || ""}
-              onChange={(e) => update({ tracking_url: e.target.value })}
+              onChange={(e) =>
+                update({ tracking_url: e.target.value })
+              }
               placeholder="https://..."
-              className="w-full bg-[#151515] border border-white/15 p-3 text-sm"
+              className={inputClass}
             />
 
             {message && (
               <p className="text-sm text-green-400 mt-4">{message}</p>
             )}
+
             {error && (
               <p className="text-sm text-red-400 mt-4">{error}</p>
             )}
@@ -229,7 +516,7 @@ export default function AdminOrders({
             <button
               onClick={save}
               disabled={saving}
-              className="mt-5 bg-white text-black px-6 py-3 text-sm disabled:opacity-50"
+              className="mt-5 rounded-xl bg-white text-black px-6 py-3 text-sm font-medium hover:bg-white/90 transition-colors disabled:opacity-50"
             >
               {saving ? "Salvando..." : "Salvar informações"}
             </button>
@@ -243,7 +530,9 @@ export default function AdminOrders({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h2 className="text-3xl">Pedidos</h2>
+          <h2 className="text-3xl font-medium tracking-tight">
+            Pedidos
+          </h2>
           <p className="text-sm text-white/40 mt-2">
             Gerencie compras, pagamentos e entregas.
           </p>
@@ -252,95 +541,352 @@ export default function AdminOrders({
         <button
           onClick={() => onExport(filtered)}
           disabled={filtered.length === 0}
-          className="flex items-center gap-2 border border-white/15 px-4 py-3 text-sm hover:bg-white/5 disabled:opacity-40"
+          className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.10] px-4 py-3 text-sm text-white/75 hover:bg-white/[0.06] transition-colors disabled:opacity-40"
         >
-          <Download size={16} /> Exportar CSV
+          <Download size={16} />
+          Exportar CSV
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         <div className="relative">
-          <Search size={17} className="absolute left-3 top-3.5 text-white/35" />
+          <Search
+            size={17}
+            className="absolute left-3 top-3.5 text-white/35"
+          />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente ou pedido"
-            className="w-full bg-[#151515] border border-white/15 pl-10 pr-4 py-3 text-sm"
+            className={`${inputClass} pl-10`}
           />
         </div>
 
         <select
           value={paymentFilter}
           onChange={(e) => setPaymentFilter(e.target.value)}
-          className="bg-[#151515] border border-white/15 px-4 py-3 text-sm"
+          className={selectClass}
         >
           <option value="all">Todos os pagamentos</option>
           <option value="paid">Pago</option>
           <option value="pending">Pendente</option>
           <option value="failed">Falhou</option>
           <option value="refunded">Reembolsado</option>
+          <option value="disputed">Em contestação</option>
         </select>
 
         <select
           value={shippingFilter}
           onChange={(e) => setShippingFilter(e.target.value)}
-          className="bg-[#151515] border border-white/15 px-4 py-3 text-sm"
+          className={selectClass}
         >
           <option value="all">Todos os envios</option>
           <option value="pending">Aguardando envio</option>
           <option value="shipped">Enviado</option>
           <option value="delivered">Entregue</option>
         </select>
+
+        <div className="relative">
+          <ArrowUpDown
+            size={16}
+            className="absolute left-3 top-3.5 text-white/35 pointer-events-none"
+          />
+          <select
+            value={sortBy}
+            onChange={(e) =>
+              setSortBy(e.target.value as SortOption)
+            }
+            aria-label="Ordenar pedidos"
+            className={`${selectClass} appearance-none pl-10`}
+          >
+            <option value="newest">Mais recentes primeiro</option>
+            <option value="oldest">Mais antigos primeiro</option>
+            <option value="highest">Maior valor</option>
+            <option value="lowest">Menor valor</option>
+            <option value="name-asc">Cliente: A–Z</option>
+            <option value="name-desc">Cliente: Z–A</option>
+            <option value="payment">Status do pagamento</option>
+            <option value="shipping">Status do envio</option>
+          </select>
+        </div>
       </div>
 
-      <p className="text-xs text-white/40">
-        {filtered.length} de {orders.length} pedidos
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-white/45">
+          <span className="text-white/80 font-medium">
+            {filtered.length}
+          </span>{" "}
+          pedidos encontrados
+        </p>
 
-      <div className="border border-white/10 overflow-x-auto">
-        <table className="w-full text-sm text-left min-w-[750px]">
-          <thead className="bg-white/5 text-white/45">
-            <tr>
-              <th className="p-4">Cliente</th>
-              <th className="p-4">Data</th>
-              <th className="p-4">Quantidade</th>
-              <th className="p-4">Total</th>
-              <th className="p-4">Pagamento</th>
-              <th className="p-4">Envio</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((order) => (
-              <tr
-                key={order.id}
-                onClick={() => setSelected(order)}
-                className="border-t border-white/10 hover:bg-white/5 cursor-pointer"
-              >
-                <td className="p-4">
-                  <p>{order.customer_name}</p>
-                  <p className="text-xs text-white/40 mt-1">
-                    {order.customer_email}
-                  </p>
-                </td>
-                <td className="p-4 text-white/50">
-                  {date(order.created_at)}
-                </td>
-                <td className="p-4">{order.quantity}</td>
-                <td className="p-4">{money(order.total)}</td>
-                <td className="p-4">{paymentLabel(order.payment_status)}</td>
-                <td className="p-4">{shippingLabel(order.shipping_status)}</td>
+        <p className="text-xs text-white/35">
+          {selectedIds.size > 0
+            ? `${selectedIds.size} selecionado(s)`
+            : "Selecione pedidos para ações em lote"}
+        </p>
+      </div>
+
+      {selectedIds.size > 0 && (
+        <div className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
+          <div>
+            <p className="text-sm font-medium">
+              {selectedIds.size} pedido(s) selecionado(s)
+            </p>
+            <p className="text-xs text-white/40 mt-1">
+              Atualize o envio, exporte ou exclua pedidos pendentes.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value)}
+              className={`${selectClass} w-auto min-w-[190px]`}
+            >
+              <option value="pending">Aguardando envio</option>
+              <option value="shipped">Enviado</option>
+              <option value="delivered">Entregue</option>
+            </select>
+
+            <button
+              onClick={saveBulkShipping}
+              disabled={bulkSaving || bulkDeleting}
+              className="rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-black hover:bg-white/90 transition-colors disabled:opacity-50"
+            >
+              {bulkSaving
+                ? "Atualizando..."
+                : "Aplicar aos selecionados"}
+            </button>
+
+            <button
+              onClick={() => onExport(selectedOrders)}
+              disabled={bulkSaving || bulkDeleting}
+              className={buttonClass}
+            >
+              <span className="flex items-center gap-2">
+                <Download size={15} />
+                Exportar selecionados
+              </span>
+            </button>
+
+            <button
+              onClick={deleteBulkOrders}
+              disabled={
+                bulkDeleting ||
+                bulkSaving ||
+                !selectedOnlyPending
+              }
+              className="flex items-center gap-2 rounded-xl border border-red-500/25 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/[0.07] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <Trash2 size={15} />
+              {bulkDeleting
+                ? "Excluindo..."
+                : "Excluir pendentes"}
+            </button>
+
+            <button
+              onClick={clearSelection}
+              disabled={bulkDeleting || bulkSaving}
+              className={buttonClass}
+            >
+              Limpar seleção
+            </button>
+          </div>
+
+          {!selectedOnlyPending && (
+            <p className="text-xs text-yellow-400/75">
+              A exclusão só fica disponível quando todos os pedidos
+              selecionados estão pendentes.
+            </p>
+          )}
+        </div>
+      )}
+
+      {message && (
+        <div className="rounded-xl border border-green-500/15 bg-green-500/[0.04] p-4 text-sm text-green-400">
+          {message}
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-red-500/15 bg-red-500/[0.04] p-4 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.015]">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left min-w-[800px]">
+            <thead className="bg-white/[0.025] text-white/45">
+              <tr>
+                <th className="p-4 w-12">
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={toggleAllFiltered}
+                    aria-label="Selecionar todos os pedidos desta página"
+                    className="h-4 w-4 cursor-pointer accent-white"
+                  />
+                </th>
+                <th className="p-4 font-medium">Cliente</th>
+                <th className="p-4 font-medium">Data</th>
+                <th className="p-4 font-medium">Quantidade</th>
+                <th className="p-4 font-medium">Total</th>
+                <th className="p-4 font-medium">Pagamento</th>
+                <th className="p-4 font-medium">Envio</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody>
+              {paginated.map((order) => (
+                <tr
+                  key={order.id}
+                  onClick={() => setSelected(order)}
+                  className="border-t border-white/[0.055] hover:bg-white/[0.035] transition-colors cursor-pointer"
+                >
+                  <td
+                    className="p-4"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(order.id)}
+                      onChange={() => toggleOrder(order.id)}
+                      aria-label={`Selecionar pedido de ${order.customer_name}`}
+                      className="h-4 w-4 cursor-pointer accent-white"
+                    />
+                  </td>
+
+                  <td className="p-4">
+                    <p className="text-white/90 font-medium">
+                      {order.customer_name}
+                    </p>
+                    <p className="text-xs text-white/40 mt-1">
+                      {order.customer_email}
+                    </p>
+                  </td>
+
+                  <td className="p-4 text-white/50 whitespace-nowrap">
+                    {date(order.created_at)}
+                  </td>
+
+                  <td className="p-4 text-white/70">
+                    {order.quantity}
+                  </td>
+
+                  <td className="p-4 text-white/90 font-medium whitespace-nowrap">
+                    {money(order.total)}
+                  </td>
+
+                  <td className="p-4">
+                    <StatusLabel
+                      label={paymentLabel(order.payment_status)}
+                      status={order.payment_status}
+                    />
+                  </td>
+
+                  <td className="p-4">
+                    <StatusLabel
+                      label={shippingLabel(order.shipping_status)}
+                      status={order.shipping_status}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {filtered.length === 0 && (
-          <p className="p-8 text-center text-sm text-white/40">
+          <p className="p-12 text-center text-sm text-white/40">
             Nenhum pedido encontrado.
           </p>
         )}
       </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm text-white/45">
+            Exibir
+          </span>
+
+          <select
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+            className={`${selectClass} w-auto`}
+          >
+            <option value={10}>10</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+            <option value={100}>100</option>
+          </select>
+
+          <span className="text-sm text-white/45">
+            {firstItem}–{lastItem} de {filtered.length} pedidos
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() =>
+              setCurrentPage((page) => Math.max(1, page - 1))
+            }
+            disabled={currentPage === 1}
+            aria-label="Página anterior"
+            className="flex items-center gap-1 rounded-xl border border-white/10 px-3 py-2 text-sm text-white/70 hover:bg-white/[0.06] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            <ChevronLeft size={16} />
+            Anterior
+          </button>
+
+          <span className="px-2 text-sm text-white/55 tabular-nums whitespace-nowrap">
+            {currentPage} / {pageCount}
+          </span>
+
+          <button
+            onClick={() =>
+              setCurrentPage((page) =>
+                Math.min(pageCount, page + 1)
+              )
+            }
+            disabled={currentPage === pageCount}
+            aria-label="Próxima página"
+            className="flex items-center gap-1 rounded-xl border border-white/10 px-3 py-2 text-sm text-white/70 hover:bg-white/[0.06] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            Próxima
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
     </div>
+  );
+}
+
+function StatusLabel({
+  label,
+  status,
+}: {
+  label: string;
+  status: string;
+}) {
+  const styles: Record<string, string> = {
+    paid: "bg-emerald-400/10 text-emerald-300",
+    delivered: "bg-emerald-400/10 text-emerald-300",
+    pending: "bg-amber-400/10 text-amber-300",
+    shipped: "bg-sky-400/10 text-sky-300",
+    failed: "bg-red-400/10 text-red-300",
+    refunded: "bg-white/[0.08] text-white/55",
+    disputed: "bg-orange-400/10 text-orange-300",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
+        styles[status] || "bg-white/[0.06] text-white/60"
+      }`}
+    >
+      {label}
+    </span>
   );
 }
 
@@ -352,10 +898,12 @@ function Info({
   value: string | number | null;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:justify-between gap-1 py-3 border-b border-white/10">
+    <div className="flex flex-col sm:flex-row sm:justify-between gap-1 py-3 border-b border-white/[0.07]">
       <span className="text-sm text-white/40">{label}</span>
-      <span className="text-sm break-all sm:text-right">
-        {value === null || value === "" ? "Não informado" : value}
+      <span className="text-sm break-all sm:text-right text-white/85">
+        {value === null || value === ""
+          ? "Não informado"
+          : value}
       </span>
     </div>
   );
