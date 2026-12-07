@@ -56,12 +56,12 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:url",
-        content: "https://instituto-acesso-global.vercel.app/",
+        content: "https://www.institutoacessoglobal.com.br/",
       },
       {
         property: "og:image",
         content:
-          "https://instituto-acesso-global.vercel.app/portrait.jpg",
+          "https://www.institutoacessoglobal.com.br/portrait.jpg",
       },
       {
         property: "og:image:type",
@@ -94,7 +94,7 @@ export const Route = createFileRoute("/")({
       {
         name: "twitter:image",
         content:
-          "https://instituto-acesso-global.vercel.app/portrait.jpg",
+          "https://www.institutoacessoglobal.com.br/portrait.jpg",
       },
       {
         name: "twitter:image:alt",
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/")({
     links: [
       {
         rel: "canonical",
-        href: "https://instituto-acesso-global.vercel.app/",
+        href: "https://www.institutoacessoglobal.com.br/",
       },
     ],
   }),
