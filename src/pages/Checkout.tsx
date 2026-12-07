@@ -24,16 +24,6 @@ const UNIT_PRICE = PRODUCT_UNIT_PRICE_CENTS / 100;
 
 type PaymentMethod = "PIX" | "CREDIT_CARD";
 
-type ShippingQuote = {
-  quote_token: string;
-  id: number;
-  name: string;
-  company: string;
-  label?: string;
-  price: number;
-  delivery_time: number;
-};
-
 type Address = {
   street: string;
   neighborhood: string;
@@ -108,12 +98,6 @@ function Checkout() {
   const [number, setNumber] = useState("");
   const [complement, setComplement] = useState("");
 
-  const [quotes, setQuotes] = useState<ShippingQuote[]>([]);
-  const [selectedQuote, setSelectedQuote] =
-    useState<ShippingQuote | null>(null);
-
-  const [loadingShipping, setLoadingShipping] = useState(false);
-  const [shippingError, setShippingError] = useState("");
 
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderError, setOrderError] = useState("");
@@ -156,7 +140,7 @@ function Checkout() {
   };
 
   const subtotal = UNIT_PRICE * quantity;
-  const shippingPrice = selectedQuote?.price ?? 0;
+  const shippingPrice = 35;
   const total = subtotal + shippingPrice;
 
   const lookupCep = async (cleanCep: string) => {
@@ -216,9 +200,6 @@ function Checkout() {
       state: "",
     });
 
-    setQuotes([]);
-    setSelectedQuote(null);
-    setShippingError("");
 
     if (cleanCep.length === 8) {
       lookupCep(cleanCep);
@@ -229,66 +210,7 @@ function Checkout() {
     const safeQuantity = Math.min(10, Math.max(1, newQuantity));
 
     setQuantity(safeQuantity);
-    setQuotes([]);
-    setSelectedQuote(null);
-    setShippingError("");
     setOrderError("");
-  };
-
-  const calculateShipping = async () => {
-    const cleanCep = cep.replace(/\D/g, "");
-
-    if (cleanCep.length !== 8) {
-      setShippingError("Digite um CEP válido com 8 números.");
-      return;
-    }
-
-    setLoadingShipping(true);
-    setShippingError("");
-    setQuotes([]);
-    setSelectedQuote(null);
-    setOrderError("");
-
-    try {
-      const data = await invokeStoreFunction<{
-        quotes?: ShippingQuote[];
-        error?: string;
-      }>("melhor-envio-calculate", {
-        cep: cleanCep,
-        quantity,
-      });
-
-      if (!data.quotes || data.quotes.length === 0) {
-        throw new Error(
-          data.error ||
-            "Nenhuma opção de entrega encontrada para este CEP.",
-        );
-      }
-
-      const validQuotes = data.quotes.filter(
-        (quote) =>
-          typeof quote.quote_token === "string" &&
-          quote.quote_token.length > 0 &&
-          Number.isFinite(quote.price) &&
-          quote.price >= 0,
-      );
-
-      if (validQuotes.length === 0) {
-        throw new Error(
-          "As opções de frete foram retornadas sem um token válido. Calcule novamente.",
-        );
-      }
-
-      setQuotes(validQuotes);
-    } catch (error) {
-      setShippingError(
-        error instanceof Error
-          ? error.message
-          : "Erro ao calcular o frete.",
-      );
-    } finally {
-      setLoadingShipping(false);
-    }
   };
 
   const handleGeneratePix = async (
@@ -437,16 +359,11 @@ function Checkout() {
       city: address.city,
       state: address.state,
       loadingZipCode: loadingCep,
-      hasShippingOption: Boolean(selectedQuote),
+      hasShippingOption: true,
     });
 
     if (validationMessage) {
       setOrderError(validationMessage);
-      return;
-    }
-
-    if (!selectedQuote?.quote_token) {
-      setOrderError("Selecione uma opção de frete válida.");
       return;
     }
 
@@ -479,7 +396,6 @@ function Checkout() {
 
         quantity,
 
-        quote_token: selectedQuote.quote_token,
 
         marketing_consent: marketingConsent,
       });
@@ -541,9 +457,7 @@ function Checkout() {
       <div className="flex items-center justify-between gap-3">
         <span className="text-[#77736c]">Frete</span>
         <span className="font-medium text-[#24231f]">
-          {selectedQuote
-            ? formatPrice(shippingPrice)
-            : "A calcular"}
+          {formatPrice(shippingPrice)}
         </span>
       </div>
 
@@ -556,11 +470,6 @@ function Checkout() {
         </span>
       </div>
 
-      {!selectedQuote && (
-        <p className="text-[11px] leading-relaxed text-[#999187]">
-          O total será atualizado assim que você calcular e selecionar o frete.
-        </p>
-      )}
     </div>
   );
 
@@ -872,78 +781,14 @@ function Checkout() {
                   />
                 </label>
 
-                {/* CALCULAR FRETE */}
-                <div className="sm:col-span-2">
-                  <button
-                    type="button"
-                    onClick={calculateShipping}
-                    disabled={loadingShipping || loadingCep || !!orderId}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#9a8061] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#80694f] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
+                <div className="sm:col-span-2 rounded-xl border border-[#c6b18f]/40 bg-white p-4">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[#071a35]">
                     <Truck size={17} />
-                    {loadingShipping
-                      ? "Calculando frete..."
-                      : "Calcular frete"}
-                  </button>
-
-                  {shippingError && (
-                    <p className="mt-2 text-sm text-red-600">
-                      {shippingError}
-                    </p>
-                  )}
-                </div>
-
-                {/* OPÇÕES DE ENTREGA */}
-                {quotes.length > 0 && (
-                  <div className="space-y-3 sm:col-span-2">
-                    <p className="text-sm font-semibold text-[#071a35]">
-                      Escolha a opção de entrega:
-                    </p>
-
-                    {quotes.map((quote) => (
-                      <label
-                        key={quote.quote_token}
-                        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition sm:p-4 ${
-                          selectedQuote?.quote_token === quote.quote_token
-                            ? "border-[#9a8061] bg-[#c6b18f]/15 ring-1 ring-[#9a8061]/20"
-                            : "border-black/10 bg-[#faf9f6]"
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-start gap-3">
-                          <input
-                            type="radio"
-                            name="shipping"
-                            className="mt-1 accent-[#9a8061]"
-                            checked={
-                              selectedQuote?.quote_token === quote.quote_token
-                            }
-                            disabled={!!orderId}
-                            onChange={() => setSelectedQuote(quote)}
-                          />
-
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#24231f]">
-                              {quote.label ||
-                                `${quote.company} — ${quote.name}`}
-                            </p>
-
-                            <p className="mt-1 text-xs text-[#77736c]">
-                              Prazo estimado: {quote.delivery_time} dias úteis
-                            </p>
-                          </div>
-                        </div>
-
-                        <span className="shrink-0 whitespace-nowrap text-sm font-bold text-[#071a35]">
-                          {formatPrice(quote.price)}
-                        </span>
-                      </label>
-                    ))}
+                    Frete fixo para todo o Brasil
                   </div>
-                )}
-
-                <div className="flex items-center gap-2 text-xs text-[#77736c] sm:col-span-2">
-                  <Truck size={16} className="shrink-0" />
-                  Frete calculado diretamente pelo Melhor Envio.
+                  <p className="mt-1 text-sm text-[#77736c]">
+                    R$ 35,00 por pedido, independentemente do destino.
+                  </p>
                 </div>
               </div>
             </div>
@@ -964,7 +809,7 @@ function Checkout() {
               <button
                 type="button"
                 onClick={handleCreateOrder}
-                disabled={savingOrder || !selectedQuote || !!orderId}
+                disabled={savingOrder || !!orderId}
                 className="w-full rounded-xl bg-[#071a35] px-5 py-4 text-sm font-bold uppercase tracking-[0.06em] text-white shadow-lg shadow-[#071a35]/15 transition hover:bg-[#12345c] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {savingOrder
@@ -1147,7 +992,7 @@ function Checkout() {
                 <button
                   type="button"
                   onClick={handleCreateOrder}
-                  disabled={savingOrder || !selectedQuote || !!orderId}
+                  disabled={savingOrder || !!orderId}
                   className="mt-6 hidden w-full rounded-xl bg-[#071a35] px-5 py-4 text-sm font-bold uppercase tracking-[0.06em] text-white shadow-lg shadow-[#071a35]/15 transition hover:bg-[#12345c] disabled:cursor-not-allowed disabled:opacity-50 lg:block"
                 >
                   {savingOrder

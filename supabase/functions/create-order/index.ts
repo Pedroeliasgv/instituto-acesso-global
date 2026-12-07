@@ -93,7 +93,6 @@ Deno.serve(async (req: Request) => {
       city,
       state,
       quantity,
-      quote_token,
       marketing_consent,
     } = body;
 
@@ -108,7 +107,6 @@ Deno.serve(async (req: Request) => {
       neighborhood,
       city,
       state,
-      quote_token,
     ];
 
     if (
@@ -144,10 +142,7 @@ Deno.serve(async (req: Request) => {
 
     const phoneDigits = phone.replace(/\D/g, "");
 
-    if (
-      phoneDigits.length < 10 ||
-      phoneDigits.length > 13
-    ) {
+    if (phoneDigits.length < 10 || phoneDigits.length > 13) {
       return jsonResponse({ error: "Telefone inválido." }, 400);
     }
 
@@ -175,19 +170,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Estado inválido." }, 400);
     }
 
-    const cleanQuoteToken = cleanText(quote_token);
-
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        cleanQuoteToken,
-      )
-    ) {
-      return jsonResponse(
-        { error: "Cotação de frete inválida." },
-        400,
-      );
-    }
-
     const consent = marketing_consent === true;
 
     const order = {
@@ -212,36 +194,14 @@ Deno.serve(async (req: Request) => {
       payment_status: "pending",
     };
 
-    // O banco valida e consome a cotação e cria o pedido
-    // na mesma transação. O preço do frete não vem do navegador.
+    // O banco aplica o frete fixo de R$ 35,00.
     const { data: createdOrder, error: orderError } =
-      await supabase.rpc("create_order_with_quote", {
-        p_quote_token: cleanQuoteToken,
+      await supabase.rpc("create_order_fixed_shipping", {
         p_order: order,
       });
 
     if (orderError) {
       console.error("Erro ao criar pedido:", orderError);
-
-      const message = orderError.message || "";
-
-      if (message.includes("COTAÇÃO_INDISPONÍVEL")) {
-        return jsonResponse(
-          {
-            error: "Essa cotação já foi utilizada ou expirou. Calcule o frete novamente.",
-          },
-          409,
-        );
-      }
-
-      if (message.includes("COTAÇÃO_INCOMPATÍVEL")) {
-        return jsonResponse(
-          {
-            error: "A cotação não corresponde ao CEP ou à quantidade informada.",
-          },
-          400,
-        );
-      }
 
       return jsonResponse(
         { error: "Não foi possível registrar o pedido." },
