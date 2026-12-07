@@ -781,13 +781,23 @@ function Checkout() {
                   />
                 </label>
 
-                <div className="sm:col-span-2 rounded-xl border border-[#c6b18f]/40 bg-white p-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[#071a35]">
-                    <Truck size={17} />
-                    Frete fixo para todo o Brasil
+                <div className="sm:col-span-2 rounded-2xl border-2 border-[#9a8061] bg-[#f7f2e9] p-5 sm:p-6">
+                  <div className="flex items-center gap-3">
+                    <Truck size={24} className="shrink-0 text-[#80694f]" />
+                    <p className="text-base font-bold text-[#071a35]">
+                      FRETE PARA TODO O BRASIL
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-[#77736c]">
-                    R$ 35,00 por pedido, independentemente do destino.
+                  <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-base text-[#24231f]">
+                      Valor da entrega:
+                    </span>
+                    <span className="text-3xl font-extrabold text-[#071a35]">
+                      R$ 35,00
+                    </span>
+                  </div>
+                  <p className="mt-3 text-base leading-relaxed text-[#45413b]">
+                    Você paga o mesmo valor de frete, independentemente de onde mora no Brasil.
                   </p>
                 </div>
               </div>
