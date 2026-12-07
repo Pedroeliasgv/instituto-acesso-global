@@ -9,8 +9,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const SITE_URL = "https://institutoacessoglobal.com.br";
-
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -20,16 +18,6 @@ function jsonResponse(data: unknown, status = 200) {
       "Cache-Control": "no-store",
     },
   });
-}
-
-function buildCheckoutUrl(id: string) {
-  const baseUrl = Deno.env.get("ASAAS_API_URL") || "";
-
-  const checkoutDomain = baseUrl.includes("sandbox")
-    ? "https://sandbox.asaas.com"
-    : "https://www.asaas.com";
-
-  return `${checkoutDomain}/checkoutSession/show?id=${encodeURIComponent(id)}`;
 }
 
 Deno.serve(async (req: Request) => {
@@ -46,27 +34,60 @@ Deno.serve(async (req: Request) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const asaasApiKey = Deno.env.get("ASAAS_API_KEY");
 
-    const asaasApiUrl =
+    const asaasApiUrl = (
       Deno.env.get("ASAAS_API_URL") ||
-      "https://api-sandbox.asaas.com/v3";
+      "https://api-sandbox.asaas.com/v3"
+    ).replace(/\/+$/, "");
 
     if (!supabaseUrl || !serviceRoleKey || !asaasApiKey) {
       throw new Error("Configurações obrigatórias não encontradas.");
     }
 
-    const supabase = createClient(
-      supabaseUrl,
-      serviceRoleKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
       },
-    );
+    });
+
+    async function asaasRequest(
+      path: string,
+      options: RequestInit = {},
+    ): Promise<any> {
+      const response = await fetch(`${asaasApiUrl}${path}`, {
+        ...options,
+        headers: {
+          access_token: asaasApiKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "User-Agent": "IntimusCheckout/1.0",
+          ...options.headers,
+        },
+      });
+
+      const responseText = await response.text();
+      let data: any = null;
+
+      try {
+        data = responseText ? JSON.parse(responseText) : null;
+      } catch {
+        data = responseText;
+      }
+
+      if (!response.ok) {
+        console.error("Erro Asaas:", {
+          status: response.status,
+          endpoint: path,
+          errors: data?.errors ?? data?.message,
+        });
+
+        throw new Error("Não foi possível criar o Checkout no Asaas.");
+      }
+
+      return data;
+    }
 
     const body = await req.json();
-
     const orderId = body?.order_id;
     const publicToken = body?.public_token;
 
@@ -75,55 +96,35 @@ Deno.serve(async (req: Request) => {
 
     if (
       typeof orderId !== "string" ||
-      !uuidRegex.test(orderId)
-    ) {
-      return jsonResponse({ error: "Pedido inválido." }, 400);
-    }
-
-    if (
+      !uuidRegex.test(orderId) ||
       typeof publicToken !== "string" ||
       !uuidRegex.test(publicToken)
     ) {
       return jsonResponse(
-        { error: "Autorização do pedido inválida." },
+        { error: "Pedido ou autorização inválida." },
         400,
       );
     }
 
-    // O pedido só é localizado quando ID e token correspondem.
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select(`
         id,
         total,
         payment_status,
-        payment_method,
         asaas_payment_id,
         asaas_checkout_id,
+        asaas_customer_id,
         customer_name,
         customer_email,
         customer_phone,
-        customer_cpf,
-        zip_code,
-        street,
-        number,
-        complement,
-        neighborhood,
-        city,
-        state
+        customer_cpf
       `)
       .eq("id", orderId)
       .eq("public_token", publicToken)
       .maybeSingle();
 
     if (orderError || !order) {
-      if (orderError) {
-        console.error(
-          "Erro ao consultar pedido:",
-          orderError.code,
-        );
-      }
-
       return jsonResponse(
         { error: "Pedido não encontrado ou autorização inválida." },
         404,
@@ -139,182 +140,143 @@ Deno.serve(async (req: Request) => {
 
     if (order.asaas_payment_id) {
       return jsonResponse(
-        { error: "Este pedido já possui uma cobrança PIX." },
+        { error: "Este pedido já possui uma cobrança vinculada." },
         409,
       );
     }
 
-    if (
-      !Number.isSafeInteger(Number(order.total)) ||
-      Number(order.total) <= 0
-    ) {
-      return jsonResponse(
-        { error: "Valor do pedido inválido." },
-        400,
-      );
+    const totalCents = Number(order.total);
+
+    if (!Number.isSafeInteger(totalCents) || totalCents <= 0) {
+      return jsonResponse({ error: "Valor do pedido inválido." }, 400);
     }
 
-    // Reutiliza o checkout caso o cliente tente novamente.
+    const checkoutBaseUrl = asaasApiUrl.includes("sandbox")
+      ? "https://sandbox.asaas.com/checkoutSession/show?id="
+      : "https://asaas.com/checkoutSession/show?id=";
+
+    // Reutiliza o Checkout se o cliente tentar novamente.
     if (order.asaas_checkout_id) {
+      const checkoutUrl = `${checkoutBaseUrl}${encodeURIComponent(order.asaas_checkout_id)}`;
+
       return jsonResponse({
         success: true,
         checkout_id: order.asaas_checkout_id,
-        checkout_url: buildCheckoutUrl(order.asaas_checkout_id),
+        checkout_url: checkoutUrl,
       });
     }
 
-    const total = Number(
-      (Number(order.total) / 100).toFixed(2),
-    );
+    const cpf = String(order.customer_cpf ?? "").replace(/\D/g, "");
 
-    const customerName = String(
-      order.customer_name ?? "",
-    )
-      .trim()
-      .slice(0, 30);
-
-    const address = String(order.street ?? "").trim();
-    const addressNumber = String(order.number ?? "").trim();
-    const postalCode = String(order.zip_code ?? "").replace(/\D/g, "");
-    const province = String(order.neighborhood ?? "").trim();
-    const complement = String(order.complement ?? "").trim();
-
-    if (!customerName) {
-      return jsonResponse(
-        { error: "O nome do cliente não foi informado." },
-        400,
-      );
+    if (cpf.length !== 11 && cpf.length !== 14) {
+      return jsonResponse({ error: "CPF ou CNPJ inválido." }, 400);
     }
 
-    if (
-      !address ||
-      !addressNumber ||
-      postalCode.length !== 8 ||
-      !province
-    ) {
-      console.error("Endereço incompleto no pedido:", {
-        order_id: order.id,
-        has_address: Boolean(address),
-        has_number: Boolean(addressNumber),
-        postal_code_length: postalCode.length,
-        has_province: Boolean(province),
+    let customerId = order.asaas_customer_id;
+
+    if (!customerId) {
+      const customerPayload: Record<string, unknown> = {
+        name: String(order.customer_name ?? "").trim(),
+        email: order.customer_email,
+        cpfCnpj: cpf,
+        externalReference: order.id,
+      };
+
+      if (order.customer_phone) {
+        customerPayload.mobilePhone = String(
+          order.customer_phone,
+        ).replace(/\D/g, "");
+      }
+
+      const customer = await asaasRequest("/customers", {
+        method: "POST",
+        body: JSON.stringify(customerPayload),
       });
 
-      return jsonResponse(
-        {
-          error: "O endereço do pedido está incompleto. Confira rua, número, CEP e bairro.",
-        },
-        400,
-      );
+      customerId = customer?.id;
+
+      if (!customerId) {
+        throw new Error("O Asaas não retornou o cadastro do cliente.");
+      }
+
+      const { error: customerUpdateError } = await supabase
+        .from("orders")
+        .update({ asaas_customer_id: customerId })
+        .eq("id", order.id)
+        .eq("public_token", publicToken);
+
+      if (customerUpdateError) {
+        throw new Error("Não foi possível salvar o cadastro do cliente.");
+      }
     }
+
+    const siteUrl = "https://www.institutoacessoglobal.com.br";
 
     const checkoutPayload = {
       billingTypes: ["CREDIT_CARD"],
       chargeTypes: ["DETACHED", "INSTALLMENT"],
       minutesToExpire: 60,
       externalReference: order.id,
-
+      customer: customerId,
       callback: {
-        successUrl: `${SITE_URL}/checkout?payment=success&order=${encodeURIComponent(order.id)}`,
-        cancelUrl: `${SITE_URL}/checkout?payment=cancelled&order=${encodeURIComponent(order.id)}`,
-        expiredUrl: `${SITE_URL}/checkout?payment=expired&order=${encodeURIComponent(order.id)}`,
+        successUrl: `${siteUrl}/checkout?payment=success`,
+        cancelUrl: `${siteUrl}/checkout?payment=cancelled`,
+        expiredUrl: `${siteUrl}/checkout?payment=expired`,
       },
-
-      customerData: {
-        name: customerName,
-        cpfCnpj: String(order.customer_cpf ?? "").replace(/\D/g, ""),
-        email: order.customer_email,
-        phone: String(order.customer_phone ?? "").replace(/\D/g, ""),
-        address,
-        addressNumber,
-        complement,
-        postalCode,
-        province,
-      },
-
       items: [
         {
-          name: "Livro Intimus",
-          description: "Livro físico e frete",
+          name: "Intimus — 10 passos para ter mais intimidade com Deus",
+          description: "Pedido Intimus, incluindo frete",
           quantity: 1,
-          value: total,
+          value: totalCents / 100,
         },
       ],
-
       installment: {
         maxInstallmentCount: 6,
       },
     };
 
-    const asaasResponse = await fetch(
-      `${asaasApiUrl.replace(/\/+$/, "")}/checkouts`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          access_token: asaasApiKey,
-        },
-        body: JSON.stringify(checkoutPayload),
-      },
-    );
+    const checkout = await asaasRequest("/checkouts", {
+      method: "POST",
+      body: JSON.stringify(checkoutPayload),
+    });
 
-    let checkoutData: any = null;
-
-    try {
-      checkoutData = await asaasResponse.json();
-    } catch {
-      checkoutData = null;
+    if (!checkout?.id) {
+      throw new Error("O Asaas não retornou o ID do Checkout.");
     }
 
-    if (!asaasResponse.ok || !checkoutData?.id) {
-      console.error("Erro ao criar checkout Asaas:", {
-        status: asaasResponse.status,
-      });
+    const checkoutUrl =
+      checkout.link ||
+      `${checkoutBaseUrl}${encodeURIComponent(checkout.id)}`;
 
-      return jsonResponse(
-        {
-          error: "Não foi possível iniciar o pagamento com cartão.",
-        },
-        502,
-      );
-    }
-
-    // Atualização condicional: impede vincular um segundo checkout
-    // se o pedido já tiver sido alterado por outra requisição.
-    const { data: updatedOrder, error: updateError } =
-      await supabase
-        .from("orders")
-        .update({
-          asaas_checkout_id: checkoutData.id,
-          payment_method: "CREDIT_CARD",
-        })
-        .eq("id", order.id)
-        .eq("public_token", publicToken)
-        .eq("payment_status", "pending")
-        .is("asaas_checkout_id", null)
-        .is("asaas_payment_id", null)
-        .select("id")
-        .maybeSingle();
+    const { data: updatedOrder, error: updateError } = await supabase
+      .from("orders")
+      .update({
+        asaas_checkout_id: checkout.id,
+        payment_url: checkoutUrl,
+        payment_method: "CREDIT_CARD",
+      })
+      .eq("id", order.id)
+      .eq("public_token", publicToken)
+      .eq("payment_status", "pending")
+      .is("asaas_checkout_id", null)
+      .is("asaas_payment_id", null)
+      .select("id")
+      .maybeSingle();
 
     if (updateError || !updatedOrder) {
-      console.error(
-        "Erro ao vincular checkout ao pedido:",
-        updateError?.code ?? "Nenhuma linha atualizada",
-      );
+      console.error("Erro ao vincular Checkout:", updateError?.code);
 
       return jsonResponse(
-        {
-          error: "Não foi possível vincular o checkout ao pedido. Entre em contato com o suporte.",
-        },
-        500,
+        { error: "Não foi possível vincular o Checkout ao pedido." },
+        409,
       );
     }
 
     return jsonResponse({
       success: true,
-      checkout_id: checkoutData.id,
-      checkout_url: buildCheckoutUrl(checkoutData.id),
+      checkout_id: checkout.id,
+      checkout_url: checkoutUrl,
     });
   } catch (error) {
     console.error(
@@ -323,9 +285,7 @@ Deno.serve(async (req: Request) => {
     );
 
     return jsonResponse(
-      {
-        error: "Erro interno ao iniciar pagamento com cartão.",
-      },
+      { error: "Erro interno ao iniciar pagamento com cartão." },
       500,
     );
   }

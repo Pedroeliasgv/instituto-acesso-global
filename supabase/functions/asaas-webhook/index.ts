@@ -111,7 +111,6 @@ Deno.serve(async (req: Request) => {
       }
 
       let checkoutTotalCents = 0;
-      let checkoutQuantity = 0;
 
       for (const item of items) {
         const quantity = Number(item?.quantity);
@@ -129,13 +128,9 @@ Deno.serve(async (req: Request) => {
         }
 
         checkoutTotalCents += quantity * itemValueCents;
-        checkoutQuantity += quantity;
       }
 
-      if (
-        !Number.isSafeInteger(checkoutTotalCents) ||
-        !Number.isSafeInteger(checkoutQuantity)
-      ) {
+      if (!Number.isSafeInteger(checkoutTotalCents)) {
         return jsonResponse(
           { error: "Total do checkout inválido." },
           400,
@@ -145,7 +140,7 @@ Deno.serve(async (req: Request) => {
       const { data: order, error: orderError } = await supabase
         .from("orders")
         .select(
-          "id, total, quantity, payment_status, payment_method, asaas_checkout_id",
+          "id, total, payment_status, payment_method, asaas_checkout_id",
         )
         .eq("asaas_checkout_id", checkoutId)
         .maybeSingle();
@@ -178,20 +173,15 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      if (
-        checkoutTotalCents !== Number(order.total) ||
-        checkoutQuantity !== Number(order.quantity)
-      ) {
+      if (checkoutTotalCents !== Number(order.total)) {
         console.error("Divergência no checkout:", {
           orderId: order.id,
           expectedTotal: order.total,
           receivedTotal: checkoutTotalCents,
-          expectedQuantity: order.quantity,
-          receivedQuantity: checkoutQuantity,
         });
 
         return jsonResponse(
-          { error: "Dados do checkout divergentes." },
+          { error: "Valor do checkout divergente." },
           400,
         );
       }
@@ -274,7 +264,9 @@ Deno.serve(async (req: Request) => {
     const externalReference = safeString(payment?.externalReference);
 
     if (event === "PAYMENT_PARTIALLY_REFUNDED") {
-      console.warn("Reembolso parcial recebido; requer tratamento específico.");
+      console.warn(
+        "Reembolso parcial recebido; requer tratamento específico.",
+      );
 
       return jsonResponse({
         received: true,
@@ -484,7 +476,11 @@ Deno.serve(async (req: Request) => {
 
         if (linkError) {
           console.error("Erro ao associar cobrança ao pedido:", linkError);
-          return jsonResponse({ error: "Erro ao associar cobrança." }, 500);
+
+          return jsonResponse(
+            { error: "Erro ao associar cobrança." },
+            500,
+          );
         }
 
         return jsonResponse({
