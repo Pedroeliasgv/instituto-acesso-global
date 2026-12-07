@@ -17,7 +17,7 @@ const publications = [
     title: "Intimus",
     subtitle: "10 Passos para desenvolver uma vida de intimidade com Deus",
     description:
-      "Uma publicação do Instituto Acesso Global para fazer parte da sua jornada.",
+      "Uma jornada de conhecimento, crescimento e transformação espiritual para quem deseja aprofundar seu relacionamento com Deus.",
     details: "178 páginas  ·  14 × 21 cm  ·  Brochura",
     price: "R$ 69,90",
     type: "book",
