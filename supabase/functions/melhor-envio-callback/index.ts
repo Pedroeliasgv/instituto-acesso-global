@@ -27,35 +27,29 @@ Deno.serve(async (req) => {
     });
   }
 
-  const clientId = Deno.env.get("MELHOR_ENVIO_CLIENT_ID");
-  const clientSecret = Deno.env.get("MELHOR_ENVIO_CLIENT_SECRET");
-
   const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
   const serviceRoleKey = secretKeys
     ? JSON.parse(secretKeys).default
     : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-  if (!clientId || !clientSecret || !serviceRoleKey) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+
+  if (!serviceRoleKey || !supabaseUrl) {
     return new Response("Configuração do servidor incompleta.", {
       status: 500,
     });
   }
 
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    serviceRoleKey,
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
     },
-  );
+  });
 
-  // Confere se o state foi criado pelo nosso sistema e ainda é válido.
   const { data: savedState, error: stateError } = await supabase
     .from("melhor_envio_oauth_states")
-    .select("state, expires_at")
+    .select("state, expires_at, environment")
     .eq("state", state)
     .maybeSingle();
 
@@ -76,7 +70,35 @@ Deno.serve(async (req) => {
     });
   }
 
-  // Troca o código de autorização pelos tokens.
+  const environment =
+    savedState.environment === "production" ? "production" : "sandbox";
+
+  const isProduction = environment === "production";
+
+  const clientId = Deno.env.get(
+    isProduction
+      ? "MELHOR_ENVIO_PROD_CLIENT_ID"
+      : "MELHOR_ENVIO_CLIENT_ID",
+  );
+
+  const clientSecret = Deno.env.get(
+    isProduction
+      ? "MELHOR_ENVIO_PROD_CLIENT_SECRET"
+      : "MELHOR_ENVIO_CLIENT_SECRET",
+  );
+
+  const contactEmail = Deno.env.get(
+    isProduction
+      ? "MELHOR_ENVIO_PROD_CONTACT_EMAIL"
+      : "MELHOR_ENVIO_CONTACT_EMAIL",
+  );
+
+  if (!clientId || !clientSecret || !contactEmail) {
+    return new Response("Credenciais do Melhor Envio não configuradas.", {
+      status: 500,
+    });
+  }
+
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     client_id: clientId,
@@ -85,18 +107,19 @@ Deno.serve(async (req) => {
     code,
   });
 
-  const tokenResponse = await fetch(
-    "https://sandbox.melhorenvio.com.br/oauth/token",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Accept": "application/json",
-        "User-Agent": "Intimus Checkout (contato técnico: mpevaniovale@gmail.com)",
-      },
-      body,
+  const tokenUrl = isProduction
+    ? "https://melhorenvio.com.br/oauth/token"
+    : "https://sandbox.melhorenvio.com.br/oauth/token";
+
+  const tokenResponse = await fetch(tokenUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Accept: "application/json",
+      "User-Agent": `Intimus Checkout (contato técnico: ${contactEmail})`,
     },
-  );
+    body,
+  });
 
   const tokenData = await tokenResponse.json();
 
@@ -111,11 +134,10 @@ Deno.serve(async (req) => {
     Date.now() + (tokenData.expires_in || 2592000) * 1000,
   ).toISOString();
 
-  // Armazena os tokens no Supabase, nunca no navegador.
   const { error: saveError } = await supabase
     .from("melhor_envio_tokens")
     .upsert({
-      id: 1,
+      id: isProduction ? 2 : 1,
       access_token: tokenData.access_token,
       refresh_token: tokenData.refresh_token,
       token_type: tokenData.token_type || "Bearer",
@@ -130,14 +152,13 @@ Deno.serve(async (req) => {
     });
   }
 
-  // O state só pode ser utilizado uma vez.
   await supabase
     .from("melhor_envio_oauth_states")
     .delete()
     .eq("state", state);
 
   return new Response(
-    "Integração com Melhor Envio autorizada com sucesso! Você já pode fechar esta página.",
+    `Integração com Melhor Envio (${environment}) autorizada com sucesso! Você já pode fechar esta página.`,
     {
       status: 200,
       headers: { "Content-Type": "text/plain; charset=utf-8" },

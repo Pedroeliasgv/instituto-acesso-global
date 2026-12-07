@@ -3,10 +3,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const ORIGIN_CEP = "06414025";
-
-const MELHOR_ENVIO_URL =
-  "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate";
-
 const QUOTE_VALIDITY_MINUTES = 15;
 
 const BOOK = {
@@ -36,7 +32,10 @@ function createResponse(data: unknown, status = 200) {
   });
 }
 
-function getShippingLabel(company: string, service: string) {
+function getShippingLabel(
+  company: string,
+  service: string,
+): string | null {
   const normalizedCompany = company.toLowerCase();
   const normalizedService = service.toLowerCase();
 
@@ -48,19 +47,28 @@ function getShippingLabel(company: string, service: string) {
     if (normalizedService.includes("pac")) {
       return "Correios PAC";
     }
+
+    return null;
   }
 
   if (normalizedCompany.includes("jadlog")) {
-    if (normalizedService.includes("package")) {
+    if (
+      normalizedService.includes("package") ||
+      normalizedService.includes("econômico") ||
+      normalizedService.includes("economico")
+    ) {
       return "Jadlog Econômico";
     }
 
-    if (normalizedService.includes("com")) {
+    if (
+      normalizedService.includes("com") ||
+      normalizedService.includes("expresso")
+    ) {
       return "Jadlog Expresso";
     }
   }
 
-  return `${company} — ${service}`;
+  return null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -69,31 +77,38 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method !== "POST") {
-    return createResponse(
-      { error: "Método não permitido." },
-      405,
-    );
+    return createResponse({ error: "Método não permitido." }, 405);
   }
 
   try {
+    const environment =
+      Deno.env.get("MELHOR_ENVIO_ACTIVE_ENVIRONMENT") ?? "sandbox";
+
+    if (!["sandbox", "production"].includes(environment)) {
+      throw new Error("Ambiente do Melhor Envio inválido.");
+    }
+
+    const isProduction = environment === "production";
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const email = Deno.env.get("MELHOR_ENVIO_CONTACT_EMAIL");
+
+    const email = Deno.env.get(
+      isProduction
+        ? "MELHOR_ENVIO_PROD_CONTACT_EMAIL"
+        : "MELHOR_ENVIO_CONTACT_EMAIL",
+    );
 
     if (!supabaseUrl || !serviceRoleKey || !email) {
       throw new Error("Configuração incompleta no servidor.");
     }
 
-    const supabase = createClient(
-      supabaseUrl,
-      serviceRoleKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
       },
-    );
+    });
 
     const body = await req.json();
 
@@ -101,27 +116,17 @@ Deno.serve(async (req: Request) => {
     const quantity = Number(body.quantity ?? 1);
 
     if (!/^\d{8}$/.test(destinationCep)) {
-      return createResponse(
-        { error: "Informe um CEP válido." },
-        400,
-      );
+      return createResponse({ error: "Informe um CEP válido." }, 400);
     }
 
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 10
-    ) {
-      return createResponse(
-        { error: "Quantidade inválida." },
-        400,
-      );
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+      return createResponse({ error: "Quantidade inválida." }, 400);
     }
 
     const { data: tokenData, error: tokenError } = await supabase
       .from("melhor_envio_tokens")
       .select("access_token, expires_at")
-      .eq("id", 1)
+      .eq("id", isProduction ? 2 : 1)
       .maybeSingle();
 
     if (tokenError || !tokenData) {
@@ -136,25 +141,20 @@ Deno.serve(async (req: Request) => {
     }
 
     const payload = {
-      from: {
-        postal_code: ORIGIN_CEP,
-      },
-      to: {
-        postal_code: destinationCep,
-      },
-      products: [
-        {
-          ...BOOK,
-          quantity,
-        },
-      ],
+      from: { postal_code: ORIGIN_CEP },
+      to: { postal_code: destinationCep },
+      products: [{ ...BOOK, quantity }],
       options: {
         receipt: false,
         own_hand: false,
       },
     };
 
-    const response = await fetch(MELHOR_ENVIO_URL, {
+    const apiUrl = isProduction
+      ? "https://melhorenvio.com.br/api/v2/me/shipment/calculate"
+      : "https://sandbox.melhorenvio.com.br/api/v2/me/shipment/calculate";
+
+    const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${tokenData.access_token}`,
@@ -168,11 +168,7 @@ Deno.serve(async (req: Request) => {
     const result = await response.json().catch(() => null);
 
     if (!response.ok) {
-      console.error(
-        "Erro na API Melhor Envio:",
-        response.status,
-      );
-
+      console.error("Erro na API Melhor Envio:", response.status);
       return createResponse(
         { error: "Não foi possível calcular o frete." },
         502,
@@ -188,10 +184,7 @@ Deno.serve(async (req: Request) => {
 
     const validQuotes = result
       .filter((item) => {
-        const price = Number(
-          item.custom_price ?? item.price,
-        );
-
+        const price = Number(item.custom_price ?? item.price);
         const serviceId = String(item.id ?? "").trim();
 
         return (
@@ -202,18 +195,16 @@ Deno.serve(async (req: Request) => {
         );
       })
       .map((item) => {
-        const company = String(
-          item.company?.name ?? "Transportadora",
-        );
-
+        const company = String(item.company?.name ?? "Transportadora");
         const service = String(item.name ?? "")
           .replace(/^\./, "")
           .trim();
 
-        const price = Number(
-          item.custom_price ?? item.price,
-        );
+        const label = getShippingLabel(company, service);
 
+        if (!label) return null;
+
+        const price = Number(item.custom_price ?? item.price);
         const deliveryTime = Number(
           item.custom_delivery_time ?? item.delivery_time,
         );
@@ -232,20 +223,27 @@ Deno.serve(async (req: Request) => {
           expires_at: new Date(
             Date.now() + QUOTE_VALIDITY_MINUTES * 60 * 1000,
           ).toISOString(),
-          label: getShippingLabel(company, service),
+          label,
           company,
           price,
         };
-      });
+      })
+      .filter((quote) => quote !== null);
 
-    if (validQuotes.length === 0) {
+    // Evita opções duplicadas da mesma modalidade.
+    const uniqueQuotes = validQuotes.filter(
+      (quote, index, array) =>
+        array.findIndex((item) => item.label === quote.label) === index,
+    );
+
+    if (uniqueQuotes.length === 0) {
       return createResponse(
         { error: "Nenhuma opção de entrega disponível para esse CEP." },
         404,
       );
     }
 
-    const records = validQuotes.map((quote) => ({
+    const records = uniqueQuotes.map((quote) => ({
       quote_token: quote.quote_token,
       destination_cep: quote.destination_cep,
       quantity: quote.quantity,
@@ -262,14 +260,13 @@ Deno.serve(async (req: Request) => {
 
     if (insertError) {
       console.error("Erro ao registrar cotações:", insertError);
-
       return createResponse(
         { error: "Não foi possível registrar as opções de entrega." },
         500,
       );
     }
 
-    const quotes = validQuotes.map((quote) => ({
+    const quotes = uniqueQuotes.map((quote) => ({
       quote_token: quote.quote_token,
       id: quote.service_id,
       name: quote.service_name,
@@ -283,7 +280,6 @@ Deno.serve(async (req: Request) => {
     return createResponse({ quotes });
   } catch (error) {
     console.error("Erro na cotação:", error);
-
     return createResponse(
       { error: "Erro interno ao calcular o frete." },
       500,

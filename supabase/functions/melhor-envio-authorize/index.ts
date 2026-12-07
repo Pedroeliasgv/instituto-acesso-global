@@ -11,15 +11,28 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const clientId = Deno.env.get("MELHOR_ENVIO_CLIENT_ID");
+    const url = new URL(req.url);
+    const environment = url.searchParams.get("environment") ?? "sandbox";
+
+    if (!["sandbox", "production"].includes(environment)) {
+      return new Response("Ambiente inválido.", { status: 400 });
+    }
+
+    const isProduction = environment === "production";
+
+    const clientId = Deno.env.get(
+      isProduction
+        ? "MELHOR_ENVIO_PROD_CLIENT_ID"
+        : "MELHOR_ENVIO_CLIENT_ID",
+    );
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!clientId || !supabaseUrl || !serviceRoleKey) {
-      return new Response(
-        "Configurações do servidor incompletas.",
-        { status: 500 },
-      );
+      return new Response("Configurações do servidor incompletas.", {
+        status: 500,
+      });
     }
 
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -29,10 +42,8 @@ Deno.serve(async (req) => {
       },
     });
 
-    // Gera um state aleatório para proteger o fluxo OAuth.
     const state = crypto.randomUUID();
 
-    // Salva o state com validade de 10 minutos.
     const expiresAt = new Date(
       Date.now() + 10 * 60 * 1000,
     ).toISOString();
@@ -42,20 +53,20 @@ Deno.serve(async (req) => {
       .insert({
         state,
         expires_at: expiresAt,
+        environment,
       });
 
     if (error) {
       console.error("Erro ao salvar state:", error.message);
-
-      return new Response(
-        "Não foi possível iniciar a autorização.",
-        { status: 500 },
-      );
+      return new Response("Não foi possível iniciar a autorização.", {
+        status: 500,
+      });
     }
 
-    // Monta a URL oficial de autorização do Sandbox.
     const authorizationUrl = new URL(
-      "https://sandbox.melhorenvio.com.br/oauth/authorize",
+      isProduction
+        ? "https://melhorenvio.com.br/oauth/authorize"
+        : "https://sandbox.melhorenvio.com.br/oauth/authorize",
     );
 
     authorizationUrl.searchParams.set("client_id", clientId);
@@ -64,15 +75,12 @@ Deno.serve(async (req) => {
     authorizationUrl.searchParams.set("state", state);
     authorizationUrl.searchParams.set("scope", "shipping-calculate");
 
-    // Redireciona para o Melhor Envio.
     return Response.redirect(authorizationUrl.toString(), 302);
-
   } catch (error) {
     console.error("Erro na autorização:", error);
 
-    return new Response(
-      "Erro interno ao iniciar autorização.",
-      { status: 500 },
-    );
+    return new Response("Erro interno ao iniciar autorização.", {
+      status: 500,
+    });
   }
 });
