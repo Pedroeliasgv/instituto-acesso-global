@@ -160,7 +160,9 @@ export default function Admin() {
       });
 
       if (error) {
-        setAuthMessage("Não foi possível entrar. Confira seus dados e tente novamente.");
+        setAuthMessage(
+          "Não foi possível entrar. Confira seus dados e tente novamente."
+        );
       } else {
         setPassword("");
       }
@@ -352,6 +354,115 @@ export default function Admin() {
     await loadOrders();
   }
 
+  // Atualiza o status de envio de vários pedidos selecionados.
+  async function saveBulkShipping(ids: string[], status: string) {
+    const allowedStatuses = ["pending", "shipped", "delivered"];
+
+    if (!allowedStatuses.includes(status)) {
+      throw new Error("Status de envio inválido.");
+    }
+
+    const uniqueIds = [...new Set(ids)];
+
+    if (uniqueIds.length === 0) {
+      throw new Error("Nenhum pedido selecionado.");
+    }
+
+    const selectedOrders = orders.filter((order) =>
+      uniqueIds.includes(order.id)
+    );
+
+    if (selectedOrders.length !== uniqueIds.length) {
+      throw new Error(
+        "Não foi possível localizar todos os pedidos. Atualize a lista."
+      );
+    }
+
+    const unpaidOrders = selectedOrders.filter(
+      (order) => order.payment_status !== "paid"
+    );
+
+    if (unpaidOrders.length > 0) {
+      throw new Error(
+        `Operação bloqueada: ${unpaidOrders.length} pedido(s) selecionado(s) ainda não foram pagos.`
+      );
+    }
+
+    const now = new Date().toISOString();
+
+    const updateData = {
+      shipping_status: status,
+      shipped_at: status === "pending" ? null : now,
+      delivered_at: status === "delivered" ? now : null,
+    };
+
+    const { data, error } = await supabase
+      .from("orders")
+      .update(updateData)
+      .in("id", uniqueIds)
+      .select("id");
+
+    if (error) throw error;
+
+    if (!data || data.length !== uniqueIds.length) {
+      throw new Error(
+        "Nem todos os pedidos foram atualizados. Atualize a lista e confira as permissões."
+      );
+    }
+
+    await loadOrders();
+  }
+
+  // Exclui pedidos pendentes usando a função protegida do banco.
+  async function deletePendingOrders(ids: string[]) {
+    const uniqueIds = [...new Set(ids)];
+
+    if (uniqueIds.length === 0) {
+      throw new Error("Nenhum pedido selecionado.");
+    }
+
+    const selectedOrders = orders.filter((order) =>
+      uniqueIds.includes(order.id)
+    );
+
+    if (selectedOrders.length !== uniqueIds.length) {
+      throw new Error(
+        "Não foi possível localizar todos os pedidos. Atualize a lista."
+      );
+    }
+
+    if (
+      selectedOrders.some(
+        (order) => order.payment_status !== "pending"
+      )
+    ) {
+      throw new Error(
+        "Exclusão bloqueada: somente pedidos pendentes podem ser excluídos."
+      );
+    }
+
+    const { data, error } = await supabase.rpc(
+      "admin_delete_pending_orders",
+      {
+        p_order_ids: uniqueIds,
+      }
+    );
+
+    if (error) throw error;
+
+    const deletedCount = Number(data);
+
+    await loadOrders();
+
+    if (deletedCount !== uniqueIds.length) {
+      throw new Error(
+        `O banco excluiu ${deletedCount} de ${uniqueIds.length} pedidos. Atualize a lista e confira os registros.`
+      );
+    }
+
+    return deletedCount;
+  }
+
   function exportOrders(filteredOrders: AdminOrder[]) {
     const headers = [
       "Pedido",
@@ -473,7 +584,12 @@ export default function Admin() {
           <p className="text-sm text-white/50">
             Verificando acesso...
           </p>
-          <a href="/" className="mt-6 inline-block text-xs text-white/45 underline underline-offset-4 hover:text-white">Voltar para a loja</a>
+          <a
+            href="/"
+            className="mt-6 inline-block text-xs text-white/45 underline underline-offset-4 hover:text-white"
+          >
+            Voltar para a loja
+          </a>
         </div>
       </div>
     );
@@ -489,7 +605,11 @@ export default function Admin() {
               <LockKeyhole size={20} strokeWidth={1.5} />
             </div>
 
-            <a href="/" className="text-[10px] uppercase tracking-[0.25em] text-white/40" aria-label="Intimus — voltar para a loja">
+            <a
+              href="/"
+              className="text-[10px] uppercase tracking-[0.25em] text-white/40"
+              aria-label="Intimus — voltar para a loja"
+            >
               INTIMUS
             </a>
 
@@ -666,6 +786,8 @@ export default function Admin() {
                 <AdminOrders
                   orders={orders}
                   onSaveShipping={saveShipping}
+                  onBulkSaveShipping={saveBulkShipping}
+                  onBulkDelete={deletePendingOrders}
                   onExport={exportOrders}
                 />
               )}
