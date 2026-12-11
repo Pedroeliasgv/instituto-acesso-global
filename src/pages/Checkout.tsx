@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 const UNIT_PRICE = PRODUCT_UNIT_PRICE_CENTS / 100;
+const MAX_BOOKS_PER_CPF = 3;
 
 type PaymentMethod = "PIX" | "CREDIT_CARD";
 
@@ -207,7 +208,7 @@ function Checkout() {
   };
 
   const changeQuantity = (newQuantity: number) => {
-    const safeQuantity = Math.min(10, Math.max(1, newQuantity));
+    const safeQuantity = Math.min(MAX_BOOKS_PER_CPF, Math.max(1, newQuantity));
 
     setQuantity(safeQuantity);
     setOrderError("");
@@ -899,7 +900,7 @@ function Checkout() {
                       Quantidade
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#77736c]">
-                      Até 10 unidades por pedido
+                      Limite de 3 livros por CPF
                     </p>
                   </div>
 
@@ -921,7 +922,7 @@ function Checkout() {
                     <button
                       type="button"
                       aria-label="Aumentar quantidade"
-                      disabled={quantity >= 10 || !!orderId}
+                      disabled={quantity >= MAX_BOOKS_PER_CPF || !!orderId}
                       onClick={() => changeQuantity(quantity + 1)}
                       className="text-[#071a35] transition hover:text-[#9a8061] disabled:opacity-30"
                     >
@@ -929,6 +930,9 @@ function Checkout() {
                     </button>
                   </div>
                 </div>
+                <p className="mt-2 px-1 text-[11px] leading-relaxed text-[#77736c]">
+                  O limite considera o total de livros comprados com o mesmo CPF, incluindo pedidos anteriores.
+                </p>
 
                 {/* VALORES */}
                 <div className="mt-5 border-t border-black/10 pt-5">
