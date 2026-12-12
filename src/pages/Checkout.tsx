@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 const UNIT_PRICE = PRODUCT_UNIT_PRICE_CENTS / 100;
-const MAX_BOOKS_PER_CPF = 3;
+const MAX_BOOKS_PER_ORDER = 3;
 
 type PaymentMethod = "PIX" | "CREDIT_CARD";
 
@@ -70,6 +70,32 @@ async function invokeStoreFunction<T>(
 
 function Checkout() {
   const pixSectionRef = useRef<HTMLDivElement | null>(null);
+  const checkoutEventSent = useRef(false);
+
+  // META PIXEL — INÍCIO DO CHECKOUT
+  useEffect(() => {
+    if (checkoutEventSent.current) return;
+
+    const pixelWindow = window as Window & {
+      fbq?: (
+        action: string,
+        event: string,
+        parameters?: Record<string, string | number>
+      ) => void;
+    };
+
+    if (typeof pixelWindow.fbq !== "function") return;
+
+    pixelWindow.fbq("track", "InitiateCheckout", {
+      content_name: "Intimus — 10 passos para ter mais intimidade com Deus",
+      content_type: "product",
+      value: UNIT_PRICE,
+      currency: "BRL",
+      num_items: 1,
+    });
+
+    checkoutEventSent.current = true;
+  }, []);
 
   const [quantity, setQuantity] = useState(1);
   const [paymentMethod, setPaymentMethod] =
@@ -98,7 +124,6 @@ function Checkout() {
 
   const [number, setNumber] = useState("");
   const [complement, setComplement] = useState("");
-
 
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderError, setOrderError] = useState("");
@@ -201,14 +226,16 @@ function Checkout() {
       state: "",
     });
 
-
     if (cleanCep.length === 8) {
       lookupCep(cleanCep);
     }
   };
 
   const changeQuantity = (newQuantity: number) => {
-    const safeQuantity = Math.min(MAX_BOOKS_PER_CPF, Math.max(1, newQuantity));
+    const safeQuantity = Math.min(
+      MAX_BOOKS_PER_ORDER,
+      Math.max(1, newQuantity),
+    );
 
     setQuantity(safeQuantity);
     setOrderError("");
@@ -397,7 +424,6 @@ function Checkout() {
 
         quantity,
 
-
         marketing_consent: marketingConsent,
       });
 
@@ -470,7 +496,6 @@ function Checkout() {
           {formatPrice(total)}
         </span>
       </div>
-
     </div>
   );
 
@@ -900,7 +925,7 @@ function Checkout() {
                       Quantidade
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#77736c]">
-                      Limite de 3 livros por CPF
+                      Limite de 3 livros por compra
                     </p>
                   </div>
 
@@ -922,7 +947,7 @@ function Checkout() {
                     <button
                       type="button"
                       aria-label="Aumentar quantidade"
-                      disabled={quantity >= MAX_BOOKS_PER_CPF || !!orderId}
+                      disabled={quantity >= MAX_BOOKS_PER_ORDER || !!orderId}
                       onClick={() => changeQuantity(quantity + 1)}
                       className="text-[#071a35] transition hover:text-[#9a8061] disabled:opacity-30"
                     >
@@ -930,9 +955,8 @@ function Checkout() {
                     </button>
                   </div>
                 </div>
-                <p className="mt-2 px-1 text-[11px] leading-relaxed text-[#77736c]">
-                  O limite considera o total de livros comprados com o mesmo CPF, incluindo pedidos anteriores.
-                </p>
+
+                <p className="mt-2 px-1 text-[11px] leading-relaxed text-[#77736c]"></p>
 
                 {/* VALORES */}
                 <div className="mt-5 border-t border-black/10 pt-5">

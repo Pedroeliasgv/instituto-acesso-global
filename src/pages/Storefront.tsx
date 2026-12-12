@@ -1,3 +1,5 @@
+
+import { useEffect } from "react";
 import { ArrowDown, ArrowRight, PackageCheck } from "lucide-react";
 import coverImage from "@/assets/intimus.jpeg";
 
@@ -9,6 +11,23 @@ const details = [
 ];
 
 export default function Storefront() {
+  useEffect(() => {
+    const pixelWindow = window as Window & {
+      fbq?: (
+        action: string,
+        event: string,
+        parameters?: Record<string, string | number>
+      ) => void;
+    };
+
+    pixelWindow.fbq?.("track", "ViewContent", {
+      content_name: "Intimus — 10 passos para ter mais intimidade com Deus",
+      content_type: "product",
+      value: 69.9,
+      currency: "BRL",
+    });
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#f5f3ef] text-[#171715]">
       <header className="border-b border-black/10 bg-[#f5f3ef]/95">
@@ -69,7 +88,10 @@ export default function Storefront() {
               </div>
             ))}
             <div className="col-span-2 flex items-center justify-between gap-5 border-b border-r border-black/10 p-5 sm:p-8">
-              <div className="flex items-start gap-3"><PackageCheck size={18} strokeWidth={1.4} className="mt-0.5 text-black/55" /><p className="max-w-md text-xs leading-5 text-black/55">O frete e as opções de entrega são apresentados no checkout após informar o CEP.</p></div>
+              <div className="flex items-start gap-3">
+                <PackageCheck size={18} strokeWidth={1.4} className="mt-0.5 text-black/55" />
+                <p className="max-w-md text-xs leading-5 text-black/55">O frete e as opções de entrega são apresentados no checkout após informar o CEP.</p>
+              </div>
               <a href="/checkout" className="shrink-0 text-xs underline underline-offset-4">Continuar</a>
             </div>
           </dl>
@@ -78,7 +100,8 @@ export default function Storefront() {
 
       <footer className="bg-[#171715] px-5 py-8 text-white/45 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 text-[10px] uppercase tracking-[0.16em] sm:flex-row sm:items-center sm:justify-between">
-          <span>Intimus · Evanio Vale</span><span>Instituto Acesso Global</span>
+          <span>Intimus · Evanio Vale</span>
+          <span>Instituto Acesso Global</span>
         </div>
       </footer>
     </main>
