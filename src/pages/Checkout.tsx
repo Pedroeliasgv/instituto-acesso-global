@@ -8,6 +8,10 @@ import {
   validateCheckoutDetails,
 } from "@/lib/order-domain";
 import {
+  trackMetaEvent,
+  MARKETING_CONSENT_EVENT,
+} from "@/lib/marketing-consent";
+import {
   Minus,
   Plus,
   Truck,
@@ -72,31 +76,6 @@ function Checkout() {
   const pixSectionRef = useRef<HTMLDivElement | null>(null);
   const checkoutEventSent = useRef(false);
 
-  // META PIXEL — INÍCIO DO CHECKOUT
-  useEffect(() => {
-    if (checkoutEventSent.current) return;
-
-    const pixelWindow = window as Window & {
-      fbq?: (
-        action: string,
-        event: string,
-        parameters?: Record<string, string | number>
-      ) => void;
-    };
-
-    if (typeof pixelWindow.fbq !== "function") return;
-
-    pixelWindow.fbq("track", "InitiateCheckout", {
-      content_name: "Intimus — 10 passos para ter mais intimidade com Deus",
-      content_type: "product",
-      value: UNIT_PRICE,
-      currency: "BRL",
-      num_items: 1,
-    });
-
-    checkoutEventSent.current = true;
-  }, []);
-
   const [quantity, setQuantity] = useState(1);
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("PIX");
@@ -138,6 +117,42 @@ function Checkout() {
   const [pixExpirationDate, setPixExpirationDate] = useState("");
   const [pixCopied, setPixCopied] = useState(false);
   const [pixCopyMessage, setPixCopyMessage] = useState("");
+
+  // META PIXEL — INÍCIO DO CHECKOUT
+  // Só registra o evento quando existe consentimento.
+  // O evento é enviado uma única vez, mesmo que a quantidade mude.
+  useEffect(() => {
+    const sendInitiateCheckout = () => {
+      if (checkoutEventSent.current) return;
+
+      const sent = trackMetaEvent("InitiateCheckout", {
+        content_name:
+          "Intimus — 10 passos para ter mais intimidade com Deus",
+        content_type: "product",
+        value: UNIT_PRICE * quantity,
+        currency: "BRL",
+        num_items: quantity,
+      });
+
+      if (sent) {
+        checkoutEventSent.current = true;
+      }
+    };
+
+    sendInitiateCheckout();
+
+    window.addEventListener(
+      MARKETING_CONSENT_EVENT,
+      sendInitiateCheckout,
+    );
+
+    return () => {
+      window.removeEventListener(
+        MARKETING_CONSENT_EVENT,
+        sendInitiateCheckout,
+      );
+    };
+  }, [quantity]);
 
   useEffect(() => {
     if (pixQrCodeImage && paymentMethod === "PIX") {

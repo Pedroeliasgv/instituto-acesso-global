@@ -1,6 +1,7 @@
 
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import CookieConsent from "@/components/CookieConsent";
 
 const InstituteHome = lazy(() => import("@/pages/InstituteHome"));
 const Storefront = lazy(() => import("@/pages/Storefront"));
@@ -11,23 +12,27 @@ const LetterToGod = lazy(() => import("@/pages/LetterToGod"));
 
 function App() {
   return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center bg-[#f5f3ef] text-sm text-black/45">
-          Carregando...
-        </div>
-      }
-    >
-      <Routes>
-        <Route path="/" element={<InstituteHome />} />
-        <Route path="/intimus" element={<Storefront />} />
-        <Route path="/instituto" element={<Navigate to="/" replace />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/admin" element={<Admin />} />
-        <Route path="/carta-para-deus" element={<LetterToGod />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </Suspense>
+    <>
+      <Suspense
+        fallback={
+          <div className="grid min-h-screen place-items-center bg-[#f5f3ef] text-sm text-black/45">
+            Carregando...
+          </div>
+        }
+      >
+        <Routes>
+          <Route path="/" element={<InstituteHome />} />
+          <Route path="/intimus" element={<Storefront />} />
+          <Route path="/instituto" element={<Navigate to="/" replace />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/carta-para-deus" element={<LetterToGod />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+
+      <CookieConsent />
+    </>
   );
 }
 
