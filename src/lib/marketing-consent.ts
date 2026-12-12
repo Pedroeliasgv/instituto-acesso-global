@@ -31,7 +31,7 @@ export function getCookieConsent(): ConsentChoice | null {
       return value;
     }
   } catch {
-    // Se o armazenamento estiver indisponível, não habilita rastreamento.
+    // Sem armazenamento, não habilita rastreamento.
   }
 
   return null;
@@ -41,7 +41,7 @@ export function saveCookieConsent(choice: ConsentChoice) {
   try {
     localStorage.setItem(CONSENT_STORAGE_KEY, choice);
   } catch {
-    // Sem armazenamento, o consentimento não será persistido.
+    // Não persiste a preferência.
   }
 }
 
@@ -50,7 +50,11 @@ function initializeMetaPixel() {
 
   if (!pixelWindow.fbq) {
     const fbq = function (...args: unknown[]) {
-      fbq.queue.push(args);
+      if (fbq.callMethod) {
+        fbq.callMethod.apply(fbq, args);
+      } else {
+        fbq.queue.push(args);
+      }
     } as FbqFunction;
 
     fbq.queue = [];
@@ -60,20 +64,26 @@ function initializeMetaPixel() {
 
     pixelWindow.fbq = fbq;
     pixelWindow._fbq = fbq;
+  }
 
-    if (!document.querySelector('script[data-meta-pixel="true"]')) {
-      const script = document.createElement("script");
+  if (
+    !document.querySelector(
+      'script[src*="connect.facebook.net/en_US/fbevents.js"]',
+    )
+  ) {
+    const script = document.createElement("script");
 
-      script.async = true;
-      script.src = "https://connect.facebook.net/en_US/fbevents.js";
-      script.dataset.metaPixel = "true";
+    script.async = true;
+    script.src = "https://connect.facebook.net/en_US/fbevents.js";
+    script.dataset.metaPixel = "true";
 
-      document.head.appendChild(script);
-    }
+    document.head.appendChild(script);
   }
 
   if (!pixelInitialized) {
     pixelWindow.fbq("init", META_PIXEL_ID);
+    pixelWindow.fbq("consent", "grant");
+
     pixelInitialized = true;
   }
 }
@@ -90,7 +100,11 @@ export function trackMetaEvent(
 
   const pixelWindow = window as PixelWindow;
 
-  pixelWindow.fbq?.("track", event, ...(parameters ? [parameters] : []));
+  if (parameters) {
+    pixelWindow.fbq?.("track", event, parameters);
+  } else {
+    pixelWindow.fbq?.("track", event);
+  }
 
   return true;
 }
