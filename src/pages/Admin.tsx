@@ -359,6 +359,36 @@ export default function Admin() {
     await loadOrders();
   }
 
+  // Permite marcar manualmente como pago somente após confirmação do recebimento.
+  async function markOrderAsPaid(orderId: string) {
+    const order = orders.find((item) => item.id === orderId);
+
+    if (!order) {
+      throw new Error("Pedido não encontrado. Atualize a lista.");
+    }
+
+    if (order.payment_status !== "pending") {
+      throw new Error("Somente pedidos pendentes podem ser marcados como pagos.");
+    }
+
+    const { data, error } = await supabase
+      .from("orders")
+      .update({ payment_status: "paid" })
+      .eq("id", orderId)
+      .eq("payment_status", "pending")
+      .select("id");
+
+    if (error) throw error;
+
+    if (!data || data.length !== 1) {
+      throw new Error(
+        "O status não foi alterado. O pedido pode já ter sido atualizado; atualize a lista."
+      );
+    }
+
+    await loadOrders();
+  }
+
   // Atualiza o status de envio de vários pedidos selecionados.
   async function saveBulkShipping(ids: string[], status: string) {
     const allowedStatuses = ["pending", "shipped", "delivered"];
@@ -791,6 +821,7 @@ export default function Admin() {
                 <AdminOrders
                   orders={orders}
                   onSaveShipping={saveShipping}
+                  onMarkAsPaid={markOrderAsPaid}
                   onBulkSaveShipping={saveBulkShipping}
                   onBulkDelete={deletePendingOrders}
                   onExport={exportOrders}

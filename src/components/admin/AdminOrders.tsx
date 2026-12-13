@@ -43,6 +43,7 @@ export type AdminOrder = {
 type Props = {
   orders: AdminOrder[];
   onSaveShipping: (order: AdminOrder) => Promise<void>;
+  onMarkAsPaid: (orderId: string) => Promise<void>;
   onBulkSaveShipping: (ids: string[], status: string) => Promise<void>;
   onBulkDelete: (ids: string[]) => Promise<number>;
   onExport: (orders: AdminOrder[]) => void;
@@ -61,6 +62,7 @@ type SortOption =
 export default function AdminOrders({
   orders,
   onSaveShipping,
+  onMarkAsPaid,
   onBulkSaveShipping,
   onBulkDelete,
   onExport,
@@ -77,6 +79,7 @@ export default function AdminOrders({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const [saving, setSaving] = useState(false);
+  const [markingAsPaid, setMarkingAsPaid] = useState(false);
   const [bulkSaving, setBulkSaving] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
@@ -302,6 +305,38 @@ export default function AdminOrders({
     }
   }
 
+  async function markSelectedAsPaid() {
+    if (!selected || selected.payment_status !== "pending") return;
+
+    const confirmed = window.confirm(
+      "Confirma que o pagamento deste pedido foi realmente recebido?\\n\\nUse esta ação somente depois de conferir o recebimento no banco ou no Asaas. Ela altera o status no painel, mas não liquida nem confirma a cobrança no Asaas."
+    );
+
+    if (!confirmed) return;
+
+    setMarkingAsPaid(true);
+    setMessage("");
+    setError("");
+
+    try {
+      await onMarkAsPaid(selected.id);
+      setSelected((current) =>
+        current && current.id === selected.id
+          ? { ...current, payment_status: "paid" }
+          : current
+      );
+      setMessage("Pedido marcado como pago.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível atualizar o pagamento."
+      );
+    } finally {
+      setMarkingAsPaid(false);
+    }
+  }
+
   async function saveBulkShipping() {
     const ids = Array.from(selectedIds);
 
@@ -451,6 +486,23 @@ export default function AdminOrders({
             <Info label="Método" value={selected.payment_method} />
             <Info label="Data" value={date(selected.created_at)} />
             <Info label="Cobrança Asaas" value={selected.asaas_payment_id} />
+
+            {selected.payment_status === "pending" && (
+              <button
+                type="button"
+                onClick={markSelectedAsPaid}
+                disabled={markingAsPaid}
+                className="mt-5 w-full rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {markingAsPaid ? "Atualizando pagamento..." : "Marcar como pago"}
+              </button>
+            )}
+
+            {selected.payment_status === "paid" && (
+              <p className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-sm text-emerald-300">
+                Pagamento marcado como pago.
+              </p>
+            )}
           </section>
 
           <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
