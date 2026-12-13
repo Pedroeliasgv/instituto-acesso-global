@@ -205,6 +205,11 @@ export default function Admin() {
         asaas_payment_id,
         created_at
       `)
+      // Preserva todos os pedidos anteriores a esta mudança.
+      // A partir do marco, exibe somente pedidos com pagamento confirmado.
+      .or(
+        "created_at.lt.2026-12-13T15:00:00.000Z,payment_status.eq.paid"
+      )
       .order("created_at", { ascending: false });
 
     if (error) throw error;
