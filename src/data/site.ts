@@ -45,6 +45,7 @@ export const navLinks = [
   { label: "FAQ", href: "#faq" },
 ];
 
+
 /* =========================================================
    MÓDULOS
    ========================================================= */
@@ -53,6 +54,9 @@ export interface TeachingModule {
   number: string;
   title: string;
   description: string;
+  introduction: string;
+  topics: string[];
+  objective: string;
   image: string;
 }
 
@@ -61,49 +65,119 @@ export const modules: TeachingModule[] = [
     number: "01",
     title: "Intimidade com Deus",
     description:
-      "Um aprofundamento sobre relacionamento com Deus, vida espiritual e fundamentos para uma caminhada mais consciente.",
+      "Descubra os fundamentos de uma vida espiritual mais profunda e desenvolva um relacionamento com Deus que vá além da rotina religiosa.",
+    introduction:
+      "A intimidade com Deus é o fundamento de uma caminhada cristã consistente. Este módulo convida você a compreender a importância de cultivar um relacionamento verdadeiro com o Pai, desenvolvendo uma vida espiritual baseada na busca, na entrega e na comunhão diária.",
+    topics: [
+      "Os fundamentos de um relacionamento pessoal com Deus",
+      "A importância da oração e da comunhão diária",
+      "A Palavra de Deus como direção para a vida",
+      "O desenvolvimento de uma vida espiritual consistente",
+    ],
+    objective:
+      "Desenvolver uma caminhada mais consciente com Deus, fortalecendo a comunhão, a sensibilidade espiritual e o compromisso com a vida cristã.",
     image: intimidade,
   },
   {
     number: "02",
     title: "Dons Espirituais e Discernimento",
     description:
-      "Estudo dos dons espirituais e do discernimento necessário para compreender suas manifestações à luz das Escrituras.",
+      "Conheça os dons espirituais, compreenda seus fundamentos bíblicos e desenvolva discernimento para reconhecer suas manifestações.",
+    introduction:
+      "Os dons espirituais fazem parte da atuação do Espírito Santo na Igreja. Neste módulo, você será conduzido a compreender os fundamentos bíblicos dos dons, sua finalidade e a importância de exercê-los com responsabilidade, maturidade e discernimento.",
+    topics: [
+      "Os dons espirituais apresentados nas Escrituras",
+      "A atuação do Espírito Santo na vida do cristão",
+      "A importância do discernimento espiritual",
+      "O uso responsável dos dons para edificação da Igreja",
+    ],
+    objective:
+      "Compreender melhor os dons espirituais e desenvolver uma postura de maturidade, equilíbrio e responsabilidade em sua manifestação.",
     image: dons,
   },
   {
     number: "03",
     title: "Interpretação de Sonhos à Luz da Bíblia",
     description:
-      "Uma abordagem sobre sonhos, interpretações e critérios para compreender esse tema a partir da perspectiva bíblica.",
+      "Explore o tema dos sonhos nas Escrituras e compreenda princípios bíblicos para avaliar possíveis significados com sabedoria e discernimento.",
+    introduction:
+      "Ao longo da Bíblia, encontramos diferentes relatos de sonhos e suas interpretações. Este módulo apresenta uma perspectiva bíblica sobre o assunto, incentivando o estudo das Escrituras, a prudência e o discernimento antes de atribuir significados a uma experiência.",
+    topics: [
+      "Os sonhos e seus relatos nas Escrituras",
+      "Exemplos bíblicos de sonhos e interpretações",
+      "Princípios para avaliar experiências e possíveis significados",
+      "A importância de submeter toda interpretação à Palavra de Deus",
+    ],
+    objective:
+      "Desenvolver uma compreensão mais fundamentada sobre os sonhos, evitando interpretações precipitadas e valorizando os princípios bíblicos.",
     image: sonhos,
   },
   {
     number: "04",
     title: "Vida Profética",
     description:
-      "Estudos relacionados à profecia, ao desenvolvimento da vida profética e à compreensão do chamado profético.",
+      "Aprofunde sua compreensão sobre profecia, sensibilidade espiritual e os princípios bíblicos que orientam o exercício do ministério profético.",
+    introduction:
+      "A vida profética exige responsabilidade, fundamento bíblico e maturidade espiritual. Neste módulo, você irá explorar o tema da profecia nas Escrituras e refletir sobre a importância de desenvolver uma caminhada alinhada à Palavra de Deus.",
+    topics: [
+      "Fundamentos bíblicos da profecia",
+      "A importância da sensibilidade espiritual",
+      "Discernimento e responsabilidade no exercício profético",
+      "O propósito da profecia na edificação da Igreja",
+    ],
+    objective:
+      "Compreender melhor a dimensão profética a partir das Escrituras, desenvolvendo maturidade e responsabilidade na caminhada espiritual.",
     image: profetica,
   },
   {
     number: "05",
     title: "Propósito e Chamado",
     description:
-      "Reflexões sobre propósito, chamado e a construção de uma vida alinhada àquilo que Deus confiou a cada pessoa.",
+      "Compreenda a relação entre propósito, identidade e chamado, desenvolvendo uma vida orientada pelos princípios e valores do Reino de Deus.",
+    introduction:
+      "Cada pessoa é convidada a viver uma caminhada com significado e propósito. Este módulo propõe uma reflexão sobre identidade, chamado e responsabilidade, ajudando você a compreender como alinhar suas escolhas e atitudes à direção de Deus.",
+    topics: [
+      "Identidade e propósito à luz das Escrituras",
+      "Compreendendo o chamado e a responsabilidade pessoal",
+      "O processo de amadurecimento e preparação",
+      "Como alinhar decisões e atitudes ao propósito de Deus",
+    ],
+    objective:
+      "Fortalecer a compreensão sobre propósito e chamado, incentivando uma vida com direção, responsabilidade e compromisso com aquilo que Deus confiou a você.",
     image: proposito,
   },
   {
     number: "06",
     title: "Sabedoria Financeira e Prosperidade do Reino",
     description:
-      "Princípios de sabedoria financeira, administração e compreensão da prosperidade dentro de uma perspectiva do Reino.",
+      "Aprenda princípios de administração, mordomia e sabedoria financeira sob uma perspectiva bíblica, equilibrada e alinhada aos valores do Reino.",
+    introduction:
+      "A maneira como administramos os recursos também faz parte da nossa responsabilidade. Este módulo apresenta reflexões sobre finanças sob uma perspectiva bíblica, abordando administração, planejamento, generosidade e o entendimento da prosperidade segundo os valores do Reino.",
+    topics: [
+      "Princípios bíblicos sobre recursos e administração",
+      "Mordomia, responsabilidade e planejamento financeiro",
+      "Generosidade e compromisso com o próximo",
+      "Uma compreensão equilibrada da prosperidade do Reino",
+    ],
+    objective:
+      "Desenvolver uma visão mais consciente sobre a administração dos recursos, fundamentada em princípios bíblicos e responsabilidade.",
     image: financeiro,
   },
   {
     number: "07",
     title: "Liderança e Multiplicação",
     description:
-      "Fundamentos de liderança, desenvolvimento de pessoas e multiplicação de conhecimento, influência e propósito.",
+      "Desenvolva uma visão de liderança fundamentada em princípios bíblicos, serviço, formação de pessoas e multiplicação de propósito.",
+    introduction:
+      "Liderar é também servir, desenvolver pessoas e contribuir para que outros cresçam. Neste módulo, você irá explorar princípios de liderança à luz das Escrituras, compreendendo a importância do exemplo, da responsabilidade e da formação de novos líderes.",
+    topics: [
+      "Princípios bíblicos de liderança e serviço",
+      "O desenvolvimento de pessoas e novos líderes",
+      "Influência, responsabilidade e exemplo",
+      "A importância da multiplicação e continuidade do propósito",
+    ],
+    objective:
+      "Amadurecer sua visão sobre liderança e compreender como contribuir para o crescimento de outras pessoas e a expansão do propósito.",
     image: lideranca,
   },
 ];

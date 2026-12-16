@@ -1,5 +1,7 @@
-﻿import { ArrowRight, Check, ChevronDown } from "lucide-react";
-import { useState } from "react";
+﻿
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import {
   authorityPoints,
@@ -8,7 +10,6 @@ import {
   images,
   institutePoints,
   modules,
-  painPoints,
 } from "@/data/site";
 
 import {
@@ -18,13 +19,11 @@ import {
   FaYoutube,
 } from "react-icons/fa";
 
-import faixa from "@/assets/faixa.jpg";
 import { Eyebrow } from "./ui";
 
 /* -------------------------------------------------------------------------- */
 /* HERO                                                                       */
 /* -------------------------------------------------------------------------- */
-
 
 interface HeroProps {
   onOpenPricing: () => void;
@@ -40,16 +39,7 @@ export function Hero({ onOpenPricing }: HeroProps) {
         <img
           src={images.hero}
           alt=""
-          className="
-            absolute
-            inset-0
-            h-full
-            w-full
-            scale-[1.08]
-            translate-x-[8%]
-            object-cover
-            object-[50%_18%]
-          "
+          className="absolute inset-0 h-full w-full scale-[1.08] translate-x-[8%] object-cover object-[50%_18%]"
         />
 
         <div className="absolute inset-0 bg-black/10" />
@@ -75,35 +65,15 @@ export function Hero({ onOpenPricing }: HeroProps) {
         <div className="absolute left-7 top-28 sm:left-10 lg:left-14 xl:left-20">
           <div className="reveal flex items-center gap-3">
             <span className="h-px w-8 bg-[#b18a4a]" />
-
             <span className="text-[9px] font-medium uppercase tracking-[0.32em] text-white/65">
               Instituto Acesso Global
             </span>
           </div>
         </div>
 
-        <div
-          className="
-            absolute
-            left-7
-            top-[32%]
-            w-[calc(100%-3.5rem)]
-            sm:left-10
-            sm:w-auto
-            lg:left-14
-            xl:left-20
-          "
-        >
+        <div className="absolute left-7 top-[32%] w-[calc(100%-3.5rem)] sm:left-10 sm:w-auto lg:left-14 xl:left-20">
           <div className="max-w-[850px]">
-            <h1
-              className="
-                reveal
-                text-[clamp(3.8rem,8vw,8.8rem)]
-                font-medium
-                leading-[0.8]
-                tracking-[-0.075em]
-              "
-            >
+            <h1 className="reveal text-[clamp(3.8rem,8vw,8.8rem)] font-medium leading-[0.8] tracking-[-0.075em]">
               <span className="block">Conhecimento.</span>
               <span className="block">Discernimento.</span>
               <span className="block text-white/50">Propósito.</span>
@@ -111,71 +81,22 @@ export function Hero({ onOpenPricing }: HeroProps) {
           </div>
         </div>
 
-        <div
-          className="
-            absolute
-            bottom-24
-            left-7
-            sm:left-10
-            lg:left-14
-            xl:left-20
-          "
-        >
+        <div className="absolute bottom-24 left-7 sm:left-10 lg:left-14 xl:left-20">
           <div className="max-w-[440px]">
-            <p
-              className="
-                reveal
-                reveal-delay-1
-                text-[14px]
-                leading-6
-                text-white/65
-                sm:text-[15px]
-                sm:leading-7
-              "
-            >
-              Uma jornada de aprendizado para quem deseja aprofundar sua
-              vida espiritual, desenvolver discernimento e compreender
-              melhor seu chamado.
+            <p className="reveal reveal-delay-1 text-[14px] leading-6 text-white/65 sm:text-[15px] sm:leading-7">
+              Uma jornada de aprendizado para quem deseja aprofundar sua vida
+              espiritual, desenvolver discernimento e compreender melhor seu
+              chamado.
             </p>
 
             <div className="reveal reveal-delay-2 mt-7">
               <button
                 type="button"
-                onClick={onOpenPricing}               
-                className="
-                  group
-                  inline-flex
-                  animate-[hero-breathe_2s_ease-in-out_infinite]
-                  items-center
-                  gap-4
-                  rounded-full
-                  border
-                  border-[#E5A75E]
-                  bg-[#E5A75E]
-                  px-5
-                  py-3
-                  text-[11px]
-                  font-semibold
-                  uppercase
-                  tracking-[0.08em]
-                  text-[#080808]
-                  motion-reduce:animate-none
-                "
+                onClick={onOpenPricing}
+                className="group inline-flex animate-[hero-breathe_2s_ease-in-out_infinite] items-center gap-4 rounded-full border border-[#E5A75E] bg-[#E5A75E] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#080808] motion-reduce:animate-none"
               >
                 <span>Acesse seu próximo nível</span>
-
-                <span
-                  className="
-                    flex
-                    h-7
-                    w-7
-                    items-center
-                    justify-center
-                    rounded-full
-                    bg-[#b18a4a]
-                    text-white
-                  "
-                >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b18a4a] text-white">
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </button>
@@ -183,104 +104,32 @@ export function Hero({ onOpenPricing }: HeroProps) {
           </div>
         </div>
 
-        <div
-          className="
-            absolute
-            right-7
-            top-28
-            hidden
-            sm:right-10
-            md:block
-            lg:right-14
-            xl:right-20
-          "
-        >
+        <div className="absolute right-7 top-28 hidden sm:right-10 md:block lg:right-14 xl:right-20">
           <div className="reveal flex items-center gap-3">
             <span className="text-[9px] uppercase tracking-[0.3em] text-white/40">
               Formação
             </span>
-
             <span className="h-px w-8 bg-white/25" />
-
             <span className="font-display text-xs text-white/50">01</span>
           </div>
         </div>
 
-        <div
-          className="
-            absolute
-            right-7
-            top-1/2
-            hidden
-            -translate-y-1/2
-            lg:right-14
-            lg:block
-            xl:right-20
-          "
-        >
-          <span
-            className="
-              block
-              -rotate-90
-              whitespace-nowrap
-              text-[8px]
-              font-medium
-              uppercase
-              tracking-[0.4em]
-              text-white/35
-            "
-          >
+        <div className="absolute right-7 top-1/2 hidden -translate-y-1/2 lg:right-14 lg:block xl:right-20">
+          <span className="block -rotate-90 whitespace-nowrap text-[8px] font-medium uppercase tracking-[0.4em] text-white/35">
             Fé • Conhecimento • Desenvolvimento
           </span>
         </div>
 
-        <div
-          className="
-            absolute
-            bottom-7
-            right-7
-            flex
-            items-center
-            gap-3
-            sm:right-10
-            lg:right-14
-            xl:right-20
-          "
-        >
+        <div className="absolute bottom-7 right-7 flex items-center gap-3 sm:right-10 lg:right-14 xl:right-20">
           <span className="text-[8px] uppercase tracking-[0.3em] text-white/35">
             Scroll
           </span>
-
           <span className="h-px w-10 bg-white/25" />
-
           <span className="h-1.5 w-1.5 rounded-full bg-[#b18a4a]" />
         </div>
 
-        <div
-          className="
-            absolute
-            bottom-7
-            left-1/2
-            hidden
-            h-px
-            w-[18%]
-            -translate-x-1/2
-            bg-white/15
-            lg:block
-          "
-        />
+        <div className="absolute bottom-7 left-1/2 hidden h-px w-[18%] -translate-x-1/2 bg-white/15 lg:block" />
       </div>
-
-      <style>{`
-        @keyframes hero-gold-pulse {
-          0%, 100% {
-            box-shadow: 0 0 0 rgba(229, 167, 94, 0);
-          }
-          50% {
-            box-shadow: 0 0 24px rgba(229, 167, 94, 0.48);
-          }
-        }
-      `}</style>
     </section>
   );
 }
@@ -295,7 +144,6 @@ export function Presentation({ onOpenPricing }: HeroProps) {
       <div className="mx-auto grid max-w-[1280px] gap-16 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
         <div className="reveal">
           <Eyebrow>Uma nova profundidade</Eyebrow>
-
           <h2 className="mt-7 max-w-[780px] text-[clamp(2.8rem,5.5vw,6rem)] font-medium leading-[0.92] tracking-[-0.055em]">
             Você não precisa continuar no superficial.
           </h2>
@@ -311,26 +159,9 @@ export function Presentation({ onOpenPricing }: HeroProps) {
           <button
             type="button"
             onClick={onOpenPricing}
-            className="
-              group
-              mt-8
-              inline-flex
-              items-center
-              gap-4
-              rounded-full
-              bg-[#080808]
-              px-6
-              py-3.5
-              text-sm
-              font-medium
-              text-white
-              transition-all
-              duration-300
-              hover:-translate-y-0.5
-            "
+            className="group mt-8 inline-flex items-center gap-4 rounded-full bg-[#080808] px-6 py-3.5 text-sm font-medium text-white transition-all duration-300 hover:-translate-y-0.5"
           >
             Conhecer o Instituto
-
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
               <ArrowRight className="h-3.5 w-3.5" />
             </span>
@@ -341,24 +172,20 @@ export function Presentation({ onOpenPricing }: HeroProps) {
       <div className="mx-auto mt-20 max-w-[1280px]">
         <div className="reveal relative overflow-hidden rounded-[2rem] bg-[#080808] p-8 text-white sm:p-12 lg:p-16">
           <div className="absolute right-0 top-0 h-48 w-48 rounded-full bg-white/5 blur-3xl" />
-
           <div className="relative flex flex-col justify-between gap-12 md:flex-row md:items-end">
             <div>
               <span className="text-[10px] uppercase tracking-[0.3em] text-white/45">
                 Conteúdo
               </span>
-
               <p className="mt-5 text-[clamp(4rem,9vw,8rem)] font-medium leading-none tracking-[-0.08em]">
                 07
               </p>
             </div>
-
             <div className="max-w-[390px]">
               <p className="text-xl leading-snug text-white/85">
-                módulos organizados para acompanhar uma jornada de
-                aprendizado progressiva.
+                módulos organizados para acompanhar uma jornada de aprendizado
+                progressiva.
               </p>
-
               <div className="mt-6 h-px w-16 bg-[#b18a4a]" />
             </div>
           </div>
@@ -373,6 +200,13 @@ export function Presentation({ onOpenPricing }: HeroProps) {
 /* -------------------------------------------------------------------------- */
 
 export function Dores({ onOpenPricing }: HeroProps) {
+  const relevantQuestions = [
+    "Como compreender os dons espirituais à luz das Escrituras?",
+    "Como discernir se uma manifestação é realmente profética?",
+    "Qual é a diferença entre dom de profecia e ofício de profeta?",
+    "Como desenvolver maturidade espiritual sem depender apenas de experiências?",
+  ];
+
   return (
     <section className="relative overflow-hidden bg-[#080808] px-6 py-24 text-white sm:px-10 md:py-32 lg:px-16 xl:px-20">
       <div className="absolute inset-y-0 right-0 hidden w-1/2 lg:block">
@@ -381,7 +215,6 @@ export function Dores({ onOpenPricing }: HeroProps) {
           alt=""
           className="h-full w-full object-cover opacity-30"
         />
-
         <div className="absolute inset-0 bg-gradient-to-r from-[#080808] via-[#080808]/65 to-transparent" />
       </div>
 
@@ -389,16 +222,16 @@ export function Dores({ onOpenPricing }: HeroProps) {
         <div className="max-w-[700px]">
           <div className="reveal">
             <Eyebrow className="text-white/50">
-              Talvez você esteja aqui
+              Conhecimento e discernimento
             </Eyebrow>
           </div>
 
           <h2 className="reveal reveal-delay-1 mt-7 text-[clamp(2.8rem,5vw,5.5rem)] font-medium leading-[0.94] tracking-[-0.055em]">
-            Algumas perguntas continuam sem resposta.
+            Aprofundar o conhecimento também é desenvolver discernimento.
           </h2>
 
           <div className="mt-14 border-t border-white/10">
-            {painPoints.map((point, index) => (
+            {relevantQuestions.map((point, index) => (
               <div
                 key={point}
                 className="reveal flex gap-5 border-b border-white/10 py-6"
@@ -407,7 +240,6 @@ export function Dores({ onOpenPricing }: HeroProps) {
                 <span className="mt-1 text-[10px] tracking-[0.2em] text-[#b18a4a]">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-
                 <p className="max-w-[620px] text-base leading-7 text-white/70 sm:text-lg">
                   {point}
                 </p>
@@ -418,26 +250,9 @@ export function Dores({ onOpenPricing }: HeroProps) {
           <button
             type="button"
             onClick={onOpenPricing}
-            className="
-              group
-              mt-10
-              inline-flex
-              items-center
-              gap-4
-              rounded-full
-              bg-white
-              px-7
-              py-4
-              text-sm
-              font-medium
-              text-[#080808]
-              transition-all
-              duration-300
-              hover:-translate-y-0.5
-            "
+            className="group mt-10 inline-flex items-center gap-4 rounded-full bg-white px-7 py-4 text-sm font-medium text-[#080808] transition-all duration-300 hover:-translate-y-0.5"
           >
             Quero aprofundar meu conhecimento
-
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
               <ArrowRight className="h-4 w-4" />
             </span>
@@ -458,7 +273,6 @@ export function Intro({ onOpenPricing }: HeroProps) {
       <div className="mx-auto max-w-[1280px]">
         <div className="reveal flex items-center gap-4">
           <span className="h-1 w-12 rounded-full bg-[#b18a4a]" />
-
           <span className="text-[10px] uppercase tracking-[0.3em] text-[#6f6b65]">
             Instituto Acesso Global
           </span>
@@ -479,26 +293,9 @@ export function Intro({ onOpenPricing }: HeroProps) {
             <button
               type="button"
               onClick={onOpenPricing}
-              className="
-                group
-                mt-8
-                inline-flex
-                items-center
-                gap-4
-                rounded-full
-                bg-[#080808]
-                px-6
-                py-3.5
-                text-sm
-                font-medium
-                text-white
-                transition-all
-                duration-300
-                hover:-translate-y-0.5
-              "
+              className="group mt-8 inline-flex items-center gap-4 rounded-full bg-[#080808] px-6 py-3.5 text-sm font-medium text-white transition-all duration-300 hover:-translate-y-0.5"
             >
               Conhecer o Instituto
-
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
                 <ArrowRight className="h-3.5 w-3.5" />
               </span>
@@ -547,7 +344,6 @@ export function Marquee({ tone = "light" }: MarqueeProps) {
             <span className="text-sm font-medium tracking-[0.22em]">
               {item}
             </span>
-
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 index % 3 === 0
@@ -575,10 +371,7 @@ export function About({ onOpenPricing }: HeroProps) {
       <div className="mx-auto max-w-[1280px]">
         <div className="grid gap-16 lg:grid-cols-[0.9fr_1.1fr]">
           <div className="reveal">
-            <Eyebrow className="text-white/50">
-              Sobre o Instituto
-            </Eyebrow>
-
+            <Eyebrow className="text-white/50">Sobre o Instituto</Eyebrow>
             <h2 className="mt-7 max-w-[620px] text-[clamp(2.8rem,5vw,5.5rem)] font-medium leading-[0.92] tracking-[-0.055em]">
               Conteúdo com propósito.
             </h2>
@@ -595,14 +388,9 @@ export function About({ onOpenPricing }: HeroProps) {
                   <span className="text-[10px] tracking-[0.25em] text-[#b18a4a]">
                     {item.number}
                   </span>
-
                   <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
                 </div>
-
-                <h3 className="mt-12 text-2xl font-medium">
-                  {item.title}
-                </h3>
-
+                <h3 className="mt-12 text-2xl font-medium">{item.title}</h3>
                 <p className="mt-4 text-sm leading-6 text-white/55">
                   {item.text}
                 </p>
@@ -615,25 +403,9 @@ export function About({ onOpenPricing }: HeroProps) {
           <button
             type="button"
             onClick={onOpenPricing}
-            className="
-              group
-              inline-flex
-              items-center
-              gap-4
-              rounded-full
-              bg-white
-              px-7
-              py-4
-              text-sm
-              font-medium
-              text-[#080808]
-              transition-all
-              duration-300
-              hover:-translate-y-0.5
-            "
+            className="group inline-flex items-center gap-4 rounded-full bg-white px-7 py-4 text-sm font-medium text-[#080808] transition-all duration-300 hover:-translate-y-0.5"
           >
             Quero fazer parte
-
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
               <ArrowRight className="h-4 w-4" />
             </span>
@@ -644,6 +416,7 @@ export function About({ onOpenPricing }: HeroProps) {
   );
 }
 
+
 /* -------------------------------------------------------------------------- */
 /* MODULES                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -652,166 +425,277 @@ interface ModulesProps {
   onOpenPricing: () => void;
 }
 
+const ANNUAL_CHECKOUT_URL =
+  "https://pay.hotmart.com/M107931141B?bid=1791397163725";
+
 export function Modules({ onOpenPricing }: ModulesProps) {
-  const [current, setCurrent] = useState(0);
+  const carouselRef = useRef<HTMLDivElement>(null);
 
-  const module = modules[current];
+  const [selectedModule, setSelectedModule] = useState<
+    (typeof modules)[number]["number"] | null
+  >(null);
 
-  const previous = () => {
-    setCurrent((value) =>
-      value === 0 ? modules.length - 1 : value - 1,
-    );
+  const activeModule =
+    modules.find((module) => module.number === selectedModule) ?? null;
+
+  const scrollModules = (direction: number) => {
+    const container = carouselRef.current;
+    if (!container) return;
+
+    const firstCard = container.querySelector("article");
+    const cardWidth = firstCard?.getBoundingClientRect().width ?? 340;
+
+    container.scrollBy({
+      left: direction * (cardWidth + 24),
+      behavior: "smooth",
+    });
   };
 
-  const next = () => {
-    setCurrent((value) =>
-      value === modules.length - 1 ? 0 : value + 1,
-    );
-  };
+  const closeModal = () => setSelectedModule(null);
 
   return (
     <section
       id="modulos"
-      className="bg-[#f4f1eb] px-6 py-24 text-[#080808] sm:px-10 md:py-32 lg:px-16 xl:px-20"
+      className="overflow-hidden bg-[#080808] px-6 py-24 text-white sm:px-10 md:py-32 lg:px-16 xl:px-20"
     >
       <div className="mx-auto max-w-[1280px]">
         <div className="reveal flex flex-col justify-between gap-8 md:flex-row md:items-end">
           <div>
-            <Eyebrow>Conteúdo do Instituto</Eyebrow>
+            <Eyebrow className="text-white/50">
+              A jornada de aprendizado
+            </Eyebrow>
 
-            <h2 className="mt-7 text-[clamp(3rem,6vw,6.5rem)] font-medium leading-[0.88] tracking-[-0.065em]">
-              7 módulos.
+            <h2 className="mt-7 max-w-[800px] text-[clamp(3rem,6vw,6rem)] font-medium leading-[0.9] tracking-[-0.06em]">
+              Sete módulos.
+              <span className="block text-white/40">
+                Uma jornada completa.
+              </span>
             </h2>
-          </div>
 
-          <p className="max-w-[420px] text-base leading-7 text-[#494641]">
-            Uma estrutura pensada para conduzir você por diferentes temas,
-            sempre buscando conhecimento, maturidade e discernimento.
-          </p>
-        </div>
-
-        <div className="reveal mt-16">
-          <div className="overflow-hidden rounded-[2rem] bg-white shadow-[0_20px_70px_rgba(8,8,8,0.07)]">
-            <div className="grid lg:grid-cols-[0.95fr_1.05fr]">
-              <div className="relative min-h-[340px] overflow-hidden bg-[#171717] lg:min-h-[620px]">
-                <img
-                  src={module.image}
-                  alt={module.title}
-                  className="h-full w-full object-cover transition-transform duration-700"
-                />
-
-                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/5 to-transparent" />
-
-                <div className="absolute left-6 top-6 flex items-center gap-3 rounded-full border border-white/20 bg-black/20 px-4 py-2 backdrop-blur-md">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#b18a4a]" />
-
-                  <span className="text-[10px] uppercase tracking-[0.22em] text-white/80">
-                    Módulo {module.number}
-                  </span>
-                </div>
-
-                <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between gap-6 text-white">
-                  <span className="text-[clamp(4rem,8vw,7rem)] font-medium leading-none tracking-[-0.08em]">
-                    {module.number}
-                  </span>
-
-                  <span className="text-[10px] tracking-[0.25em] text-white/50">
-                    07 MÓDULOS
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-col justify-between p-7 sm:p-10 lg:p-14">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-[0.25em] text-[#8a6938]">
-                      Módulo {module.number}
-                    </span>
-
-                    <span className="text-xs text-[#aaa59d]">
-                      {String(current + 1).padStart(2, "0")} / 07
-                    </span>
-                  </div>
-
-                  <h3 className="mt-8 max-w-[620px] text-[clamp(2.3rem,4vw,4.8rem)] font-medium leading-[0.92] tracking-[-0.055em]">
-                    {module.title}
-                  </h3>
-
-                  <p className="mt-7 max-w-[590px] text-base leading-7 text-[#5b5751] sm:text-lg">
-                    {module.description}
-                  </p>
-
-                  <div className="mt-8 overflow-hidden rounded-2xl">
-                    <img
-                      src={faixa}
-                      alt=""
-                      aria-hidden="true"
-                      className="h-12 w-full object-cover opacity-75 transition-transform duration-700 hover:scale-105 sm:h-14"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-12">
-                  <div className="mb-7 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={previous}
-                      aria-label="Módulo anterior"
-                      className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 transition-colors hover:border-[#b18a4a] hover:bg-[#b18a4a] hover:text-white"
-                    >
-                      <ArrowRight className="h-4 w-4 rotate-180" />
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                      {modules.map((item, index) => (
-                        <button
-                          key={item.number}
-                          type="button"
-                          onClick={() => setCurrent(index)}
-                          aria-label={`Ir para módulo ${item.number}`}
-                          className={`h-1.5 rounded-full transition-all duration-300 ${
-                            index === current
-                              ? "w-9 bg-[#b18a4a]"
-                              : "w-1.5 bg-black/15"
-                          }`}
-                        />
-                      ))}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={next}
-                      aria-label="Próximo módulo"
-                      className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 transition-colors hover:border-[#b18a4a] hover:bg-[#b18a4a] hover:text-white"
-                    >
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-14 flex flex-col items-center text-center">
-            <p className="max-w-[480px] text-sm leading-6 text-[#6f6b65]">
-              Acesse o Instituto completo e tenha uma jornada estruturada
-              através dos sete módulos.
+            <p className="mt-7 max-w-[560px] text-sm leading-7 text-white/50 sm:text-base">
+              Explore os conteúdos que compõem a formação do Instituto Acesso
+              Global e conheça o propósito de cada etapa.
             </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => scrollModules(-1)}
+              aria-label="Módulos anteriores"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 transition-colors hover:border-[#b18a4a] hover:bg-[#b18a4a]"
+            >
+              <ArrowRight className="h-4 w-4 rotate-180" />
+            </button>
 
             <button
               type="button"
-              onClick={onOpenPricing}
-              className="group mt-6 inline-flex items-center gap-4 rounded-full bg-[#080808] px-7 py-4 text-sm font-medium text-white shadow-[0_15px_40px_rgba(8,8,8,0.12)] transition-all duration-300 hover:-translate-y-0.5"
+              onClick={() => scrollModules(1)}
+              aria-label="Próximos módulos"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-white/15 transition-colors hover:border-[#b18a4a] hover:bg-[#b18a4a]"
             >
-              Quero fazer parte
-
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] transition-transform duration-300 group-hover:translate-x-1">
-                <ArrowRight className="h-4 w-4" />
-              </span>
+              <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
+
+        <div
+          ref={carouselRef}
+          className="mt-14 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {modules.map((module) => (
+            <article
+              key={module.number}
+              className="group w-[78vw] max-w-[360px] shrink-0 snap-start cursor-pointer sm:w-[45vw] lg:w-[calc((100%-60px)/4)]"
+              onClick={() => setSelectedModule(module.number)}
+            >
+              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#171717]">
+                <img
+                  src={module.image}
+                  alt={module.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                />
+
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+
+                <div className="absolute left-5 top-5">
+                  <span className="text-xs font-medium tracking-[0.25em] text-[#d4ad72]">
+                    MÓDULO {module.number}
+                  </span>
+                </div>
+
+                <div className="absolute inset-x-0 bottom-0 p-6">
+                  <h3 className="text-2xl font-medium leading-tight tracking-tight">
+                    {module.title}
+                  </h3>
+
+                  <p className="mt-3 line-clamp-3 text-xs leading-6 text-white/60">
+                    {module.description}
+                  </p>
+
+                  <div className="mt-6 flex items-center justify-between border-t border-white/20 pt-5">
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/65">
+                      Explorar módulo
+                    </span>
+
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E5A75E] text-[#080808] transition-transform duration-300 group-hover:translate-x-1">
+                      <ArrowRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <div className="mt-6 flex flex-col items-center justify-between gap-6 border-t border-white/10 pt-8 sm:flex-row">
+          <p className="text-xs text-white/40">
+            07 módulos disponíveis na jornada do Instituto.
+          </p>
+
+          <button
+            type="button"
+            onClick={onOpenPricing}
+            className="group inline-flex items-center gap-4 rounded-full bg-white px-6 py-3.5 text-xs font-semibold text-[#080808] transition-all hover:-translate-y-0.5"
+          >
+            Conhecer os planos
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b18a4a] text-white">
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </div>
       </div>
+
+      {/* MODAL DO MÓDULO */}
+      {activeModule && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md sm:p-6"
+          onClick={closeModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="module-modal-title"
+            className="relative my-auto w-full max-w-[850px] overflow-hidden rounded-2xl border border-white/10 bg-[#111111] shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* CAPA */}
+            <div className="relative h-[260px] sm:h-[340px]">
+              <img
+                src={activeModule.image}
+                alt={activeModule.title}
+                className="h-full w-full object-cover"
+              />
+
+              <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-black/30 to-transparent" />
+
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Fechar módulo"
+                className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white transition-colors hover:bg-white hover:text-black"
+              >
+                <span className="text-2xl leading-none">×</span>
+              </button>
+
+              <div className="absolute bottom-7 left-6 right-6 sm:bottom-9 sm:left-9">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#d4ad72]">
+                  Módulo {activeModule.number}
+                </span>
+
+                <h2
+                  id="module-modal-title"
+                  className="mt-3 max-w-[700px] text-3xl font-medium leading-tight tracking-tight sm:text-5xl"
+                >
+                  {activeModule.title}
+                </h2>
+              </div>
+            </div>
+
+            {/* INFORMAÇÕES */}
+            <div className="px-6 pb-8 pt-2 sm:px-9 sm:pb-10">
+              <div className="mb-8 h-px w-16 bg-[#b18a4a]" />
+
+              {/* INTRODUÇÃO */}
+              <div>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#d4ad72]">
+                  Sobre este módulo
+                </span>
+
+                <p className="mt-4 max-w-[740px] text-sm leading-7 text-white/65 sm:text-base sm:leading-8">
+                  {activeModule.introduction}
+                </p>
+              </div>
+
+              {/* CONTEÚDO */}
+              <div className="mt-10 border-t border-white/10 pt-8">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#d4ad72]">
+                  O que você vai aprofundar
+                </span>
+
+                <div className="mt-6 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+                  {activeModule.topics.map((topic, index) => (
+                    <div
+                      key={index}
+                      className="flex items-start gap-4 border-b border-white/10 pb-5"
+                    >
+                      <span className="mt-0.5 text-[10px] font-medium tracking-wider text-[#b18a4a]">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+
+                      <p className="text-sm leading-6 text-white/65">
+                        {topic}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* OBJETIVO */}
+              <div className="mt-9 rounded-xl border border-[#b18a4a]/20 bg-[#b18a4a]/[0.06] p-6 sm:p-7">
+                <div className="flex items-center gap-3">
+                  <span className="h-px w-7 bg-[#b18a4a]" />
+
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#d4ad72]">
+                    Objetivo do módulo
+                  </span>
+                </div>
+
+                <p className="mt-4 text-sm leading-7 text-white/70 sm:text-base">
+                  {activeModule.objective}
+                </p>
+              </div>
+
+              {/* CTA */}
+              <div className="mt-9 flex flex-col gap-5 border-t border-white/10 pt-7 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#d4ad72]">
+                    Sua jornada começa aqui
+                  </p>
+
+                  <p className="mt-2 text-xs text-white/40">
+                    Conheça os sete módulos do Instituto Acesso Global.
+                  </p>
+                </div>
+
+                <a
+                  href={ANNUAL_CHECKOUT_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group inline-flex items-center justify-center gap-4 rounded-full bg-[#E5A75E] px-6 py-4 text-[10px] font-bold uppercase tracking-[0.08em] text-[#080808] transition-all duration-300 hover:-translate-y-1 hover:bg-[#f0bd7c]"
+                >
+                  Quero começar minha jornada
+
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#080808] text-white transition-transform duration-300 group-hover:translate-x-1">
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -819,13 +703,13 @@ export function Modules({ onOpenPricing }: ModulesProps) {
 /* -------------------------------------------------------------------------- */
 /* PRICING                                                                    */
 /* -------------------------------------------------------------------------- */
-function Benefit({ children }: { children: React.ReactNode }) {
+
+function Benefit({ children }: { children: ReactNode }) {
   return (
     <li className="flex items-start gap-3">
       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-black/10">
         <Check className="h-3 w-3" />
       </span>
-
       <span>{children}</span>
     </li>
   );
@@ -840,11 +724,9 @@ export function Pricing() {
       <div className="mx-auto max-w-[1280px]">
         <div className="reveal max-w-[800px]">
           <Eyebrow>Escolha sua forma de acesso</Eyebrow>
-
           <h2 className="mt-7 text-[clamp(3rem,6vw,6rem)] font-medium leading-[0.9] tracking-[-0.06em]">
             Entre para o Instituto.
           </h2>
-
           <p className="mt-7 max-w-[680px] text-base leading-7 text-[#5b5751] sm:text-lg">
             O Instituto Acesso Global foi pensado como uma jornada de
             aprendizado. Escolha entre acompanhar o ciclo completo ou começar
@@ -853,13 +735,11 @@ export function Pricing() {
         </div>
 
         <div className="mt-16 grid gap-6 lg:grid-cols-2">
-          {/* PLANO MENSAL */}
           <div className="reveal reveal-delay-1 rounded-[2rem] border border-black/10 bg-[#11100f] p-7 text-white sm:p-10 lg:p-12">
             <div className="flex items-center justify-between">
               <span className="rounded-full border border-white/10 px-4 py-2 text-[10px] font-medium uppercase tracking-[0.2em] text-white/60">
                 Flexível
               </span>
-
               <span className="text-[10px] uppercase tracking-[0.2em] text-white/40">
                 Plano mensal
               </span>
@@ -868,7 +748,6 @@ export function Pricing() {
             <h3 className="mt-12 text-3xl font-medium tracking-tight">
               Comece pelo mensal
             </h3>
-
             <p className="mt-3 max-w-[500px] text-sm leading-6 text-white/50">
               Uma forma flexível de acompanhar o Instituto através de uma
               assinatura recorrente enquanto ela estiver ativa.
@@ -878,12 +757,9 @@ export function Pricing() {
               <span className="text-sm text-white/35 line-through">
                 De R$ 147,00
               </span>
-
               <div className="mt-1 text-[clamp(3.5rem,6vw,5rem)] font-medium leading-none tracking-[-0.07em]">
-                R$ 97
-                <span className="text-2xl tracking-normal">,00</span>
+                R$ 97<span className="text-2xl tracking-normal">,00</span>
               </div>
-
               <p className="mt-3 text-sm text-white/45">
                 por mês · assinatura recorrente
               </p>
@@ -893,29 +769,23 @@ export function Pricing() {
               <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
                 O que está incluído
               </p>
-
               <ul className="space-y-4 text-sm text-white/65">
                 <Benefit>
                   Acesso aos conteúdos dos 7 módulos conforme forem
                   disponibilizados
                 </Benefit>
-
                 <Benefit>
                   Encontros exclusivos disponíveis durante o período da
                   assinatura
                 </Benefit>
-
                 <Benefit>
                   Acesso aos painéis e salas exclusivas disponíveis durante o
                   período da assinatura
                 </Benefit>
-
                 <Benefit>
                   Comunidade exclusiva enquanto a assinatura estiver ativa
                 </Benefit>
-
                 <Benefit>Suporte pelo WhatsApp</Benefit>
-
                 <Benefit>
                   Certificado ao concluir os módulos previstos
                 </Benefit>
@@ -926,7 +796,6 @@ export function Pricing() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
                 Importante
               </p>
-
               <p className="mt-4 text-sm leading-6 text-white/55">
                 O plano mensal não inclui os bônus exclusivos do plano anual.
                 O acesso permanece disponível enquanto a assinatura estiver
@@ -941,7 +810,6 @@ export function Pricing() {
               className="mt-10 flex items-center justify-between rounded-full bg-white px-6 py-4 text-sm font-medium text-[#080808] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#f4f1eb]"
             >
               Quero a assinatura mensal
-
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white">
                 <ArrowRight className="h-4 w-4" />
               </span>
@@ -953,7 +821,6 @@ export function Pricing() {
             </p>
           </div>
 
-          {/* PLANO ANUAL */}
           <div className="reveal relative overflow-hidden rounded-[2rem] border border-[#b18a4a]/40 bg-[#f4f1eb] p-7 sm:p-10 lg:p-12">
             <div className="absolute right-0 top-0 h-32 w-32 translate-x-1/2 -translate-y-1/2 rounded-full bg-[#b18a4a]/10" />
 
@@ -961,7 +828,6 @@ export function Pricing() {
               <span className="rounded-full bg-[#b18a4a] px-4 py-2 text-[10px] font-medium uppercase tracking-[0.2em] text-white">
                 Recomendado
               </span>
-
               <span className="text-[10px] uppercase tracking-[0.2em] text-[#6f6b65]">
                 Plano anual
               </span>
@@ -970,7 +836,6 @@ export function Pricing() {
             <h3 className="mt-12 text-3xl font-medium tracking-tight">
               Jornada completa
             </h3>
-
             <p className="mt-3 max-w-[500px] text-sm leading-6 text-[#635d54]">
               Acompanhe o ciclo completo do Instituto durante 1 ano, com acesso
               aos conteúdos conforme forem disponibilizados.
@@ -980,16 +845,12 @@ export function Pricing() {
               <span className="text-sm text-[#6f6b65] line-through">
                 De R$ 1.497,00
               </span>
-
               <div className="mt-1 text-[clamp(3.5rem,6vw,5rem)] font-medium leading-none tracking-[-0.07em]">
-                R$ 897
-                <span className="text-2xl tracking-normal">,00</span>
+                R$ 897<span className="text-2xl tracking-normal">,00</span>
               </div>
-
               <p className="mt-3 text-sm text-[#635d54]">
                 ou 12x de R$ 94,97
               </p>
-
               <p className="mt-2 text-xs font-medium text-[#b18a4a]">
                 Economize R$ 267 em relação a 12 meses no plano mensal.
               </p>
@@ -999,37 +860,30 @@ export function Pricing() {
               <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#6f6b65]">
                 O que está incluído
               </p>
-
               <ul className="space-y-4 text-sm text-[#393631]">
                 <Benefit>Acesso aos 7 módulos do Instituto</Benefit>
-
                 <Benefit>
                   Acompanhamento do ciclo completo durante 1 ano
                 </Benefit>
-
                 <Benefit>
                   Encontros exclusivos ao vivo e online com o Profeta Evanio
                   Vale durante o ciclo
                 </Benefit>
-
                 <Benefit>
                   Acesso aos painéis e salas exclusivas realizados durante o
                   ciclo
                 </Benefit>
-
                 <Benefit>
                   Comunidade exclusiva do Instituto durante o período anual
                 </Benefit>
-
                 <Benefit>Suporte pelo WhatsApp</Benefit>
-
                 <Benefit>
                   Podcasts e conteúdos complementares disponibilizados durante
                   o ciclo
                 </Benefit>
-
-                <Benefit>Atualizações e conteúdos renovados durante o ciclo</Benefit>
-
+                <Benefit>
+                  Atualizações e conteúdos renovados durante o ciclo
+                </Benefit>
                 <Benefit>
                   Certificado ao concluir os módulos previstos
                 </Benefit>
@@ -1040,12 +894,9 @@ export function Pricing() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#b18a4a]">
                 Bônus exclusivos do anual
               </p>
-
               <ul className="mt-5 space-y-4 text-sm text-[#393631]">
                 <Benefit>Curso Dons Espirituais — acesso anual</Benefit>
-
                 <Benefit>Seminário de Libertação — acesso anual</Benefit>
-
                 <Benefit>E-book Devocional Fé</Benefit>
               </ul>
             </div>
@@ -1057,7 +908,6 @@ export function Pricing() {
               className="mt-10 flex items-center justify-between rounded-full bg-[#080808] px-6 py-4 text-sm font-medium text-white transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1a1a1a]"
             >
               Quero a jornada completa
-
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white">
                 <ArrowRight className="h-4 w-4" />
               </span>
@@ -1088,10 +938,10 @@ export function Pricing() {
   );
 }
 
-
 /* -------------------------------------------------------------------------- */
 /* EVANIO                                                                     */
 /* -------------------------------------------------------------------------- */
+
 export function Evanio() {
   return (
     <section
@@ -1109,7 +959,6 @@ export function Evanio() {
 
         <div className="reveal reveal-delay-1">
           <Eyebrow>Quem é</Eyebrow>
-
           <h2 className="mt-7 text-[clamp(3rem,6vw,6rem)] font-medium leading-[0.9] tracking-[-0.06em]">
             Evanio Vale.
           </h2>
@@ -1119,12 +968,10 @@ export function Evanio() {
               Evanio Vale é pai de Pedro Elias e Lucas José, casado com
               Paulyceya do Vale.
             </p>
-
             <p>
               Há mais de 15 anos, dedica sua vida à obra de Deus, ao ensino da
               Palavra e à formação de pessoas.
             </p>
-
             <p>
               Ao longo dessa caminhada, são milhares de pessoas alcançadas e
               vidas transformadas por meio da mensagem de Deus, levando
@@ -1139,7 +986,6 @@ export function Evanio() {
               propósito de ensinar, despertar e transformar vidas.
             </p>
           </div>
-
           <div className="mt-10 h-px w-20 bg-[#b18a4a]" />
         </div>
       </div>
@@ -1157,7 +1003,6 @@ export function HowItWorks({ onOpenPricing }: HeroProps) {
       <div className="mx-auto max-w-[1280px]">
         <div className="reveal">
           <Eyebrow>Como funciona</Eyebrow>
-
           <h2 className="mt-7 max-w-[850px] text-[clamp(3rem,6vw,6rem)] font-medium leading-[0.9] tracking-[-0.06em]">
             Simples para começar.
           </h2>
@@ -1173,11 +1018,7 @@ export function HowItWorks({ onOpenPricing }: HeroProps) {
               <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#080808] text-xs text-white">
                 {item.number}
               </div>
-
-              <h3 className="mt-12 text-2xl font-medium">
-                {item.title}
-              </h3>
-
+              <h3 className="mt-12 text-2xl font-medium">{item.title}</h3>
               <p className="mt-4 text-sm leading-6 text-[#5b5751]">
                 {item.text}
               </p>
@@ -1189,25 +1030,9 @@ export function HowItWorks({ onOpenPricing }: HeroProps) {
           <button
             type="button"
             onClick={onOpenPricing}
-            className="
-              group
-              inline-flex
-              items-center
-              gap-4
-              rounded-full
-              bg-[#080808]
-              px-7
-              py-4
-              text-sm
-              font-medium
-              text-white
-              transition-all
-              duration-300
-              hover:-translate-y-0.5
-            "
+            className="group inline-flex items-center gap-4 rounded-full bg-[#080808] px-7 py-4 text-sm font-medium text-white transition-all duration-300 hover:-translate-y-0.5"
           >
             Começar minha jornada
-
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
               <ArrowRight className="h-4 w-4" />
             </span>
@@ -1228,56 +1053,23 @@ export function Objections({ onOpenPricing }: HeroProps) {
       <div className="mx-auto max-w-[900px] text-center">
         <div className="reveal">
           <Eyebrow>Ficou com alguma dúvida?</Eyebrow>
-
           <h2 className="mx-auto mt-7 max-w-[800px] text-[clamp(3rem,6vw,5.5rem)] font-medium leading-[0.9] tracking-[-0.06em]">
             Estamos aqui para ajudar.
           </h2>
-
           <p className="mx-auto mt-7 max-w-[560px] text-base leading-7 text-[#6f6b65]">
-            Caso tenha alguma dúvida sobre o Instituto Acesso Global,
-            entre em contato com a nossa equipe.
+            Caso tenha alguma dúvida sobre o Instituto Acesso Global, entre em
+            contato com a nossa equipe.
           </p>
         </div>
 
         <div className="reveal mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-          {/* WhatsApp */}
           <a
             href="https://wa.me/message/2W7RCQXRBIHIO1"
             target="_blank"
             rel="noreferrer"
-            className="
-              group
-              relative
-              inline-flex
-              items-center
-              gap-3
-              overflow-hidden
-              rounded-full
-              bg-[#25D366]
-              px-7
-              py-4
-              text-sm
-              font-medium
-              text-white
-              shadow-[0_10px_30px_rgba(37,211,102,0.18)]
-              transition-all
-              duration-300
-              hover:-translate-y-1
-              hover:shadow-[0_14px_35px_rgba(37,211,102,0.28)]
-            "
+            className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-[#25D366] px-7 py-4 text-sm font-medium text-white shadow-[0_10px_30px_rgba(37,211,102,0.18)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_35px_rgba(37,211,102,0.28)]"
           >
-            <span
-              className="
-                absolute
-                inset-0
-                -translate-x-full
-                bg-white/10
-                transition-transform
-                duration-700
-                group-hover:translate-x-full
-              "
-            />
-
+            <span className="absolute inset-0 -translate-x-full bg-white/10 transition-transform duration-700 group-hover:translate-x-full" />
             <svg
               viewBox="0 0 24 24"
               fill="currentColor"
@@ -1286,32 +1078,13 @@ export function Objections({ onOpenPricing }: HeroProps) {
             >
               <path d="M20.52 3.48A11.86 11.86 0 0 0 12.07 0C5.5 0 .15 5.35.15 11.92c0 2.1.55 4.15 1.6 5.96L.05 24l6.25-1.64a11.9 11.9 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.48-8.43ZM12.08 21.82h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.71.97.99-3.61-.23-.37a9.84 9.84 0 0 1-1.51-5.3C2.22 6.48 6.64 2.06 12.08 2.06c2.64 0 5.12 1.03 6.98 2.9a9.8 9.8 0 0 1 2.89 6.98c0 5.45-4.43 9.88-9.87 9.88Zm5.42-7.4c-.3-.15-1.77-.87-2.05-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.46-.89-.79-1.49-1.76-1.66-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.5s1.07 2.9 1.22 3.1c.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.23 1.35.2 1.86.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z" />
             </svg>
-
-            <span className="relative">
-              Falar pelo WhatsApp
-            </span>
+            <span className="relative">Falar pelo WhatsApp</span>
           </a>
 
-          {/* Modal */}
           <button
             type="button"
             onClick={onOpenPricing}
-            className="
-              inline-flex
-              items-center
-              gap-3
-              rounded-full
-              bg-[#080808]
-              px-7
-              py-4
-              text-sm
-              font-medium
-              text-white
-              transition-all
-              duration-300
-              hover:-translate-y-1
-              hover:bg-[#1a1a1a]
-            "
+            className="inline-flex items-center gap-3 rounded-full bg-[#080808] px-7 py-4 text-sm font-medium text-white transition-all duration-300 hover:-translate-y-1 hover:bg-[#1a1a1a]"
           >
             Quero fazer parte
             <ArrowRight className="h-4 w-4" />
@@ -1330,29 +1103,24 @@ export function FinalCta({ onOpenPricing }: HeroProps) {
   return (
     <section className="relative overflow-hidden bg-[#080808] px-6 py-28 text-white sm:px-10 md:py-40 lg:px-16 xl:px-20">
       <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/5 blur-3xl" />
-
       <div className="relative mx-auto max-w-[1000px] text-center">
         <div className="reveal">
           <span className="text-[10px] uppercase tracking-[0.3em] text-[#b18a4a]">
             Instituto Acesso Global
           </span>
-
           <h2 className="mt-8 text-[clamp(3.2rem,7vw,7rem)] font-medium leading-[0.88] tracking-[-0.07em]">
             Sua jornada começa com conhecimento.
           </h2>
-
           <p className="mx-auto mt-8 max-w-[580px] text-base leading-7 text-white/55 sm:text-lg">
             Sete módulos. Uma jornada estruturada. Um espaço para aprofundar
             conhecimento, discernimento e propósito.
           </p>
-
           <button
             type="button"
             onClick={onOpenPricing}
             className="group mt-10 inline-flex items-center gap-4 rounded-full bg-white px-7 py-4 text-sm font-medium text-[#080808] transition-all duration-300 hover:-translate-y-0.5"
           >
             Quero começar
-
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
               <ArrowRight className="h-4 w-4" />
             </span>
@@ -1378,7 +1146,6 @@ export function Faq({ onOpenPricing }: HeroProps) {
       <div className="mx-auto grid max-w-[1280px] gap-14 lg:grid-cols-[0.7fr_1.3fr]">
         <div className="reveal">
           <Eyebrow>FAQ</Eyebrow>
-
           <h2 className="mt-7 text-[clamp(3rem,5.5vw,5.8rem)] font-medium leading-[0.9] tracking-[-0.06em]">
             Perguntas frequentes.
           </h2>
@@ -1401,7 +1168,6 @@ export function Faq({ onOpenPricing }: HeroProps) {
                   <span className="text-base font-medium sm:text-lg">
                     {faq.question}
                   </span>
-
                   <span
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white transition-transform duration-300 ${
                       isOpen ? "rotate-180" : ""
@@ -1432,25 +1198,9 @@ export function Faq({ onOpenPricing }: HeroProps) {
         <button
           type="button"
           onClick={onOpenPricing}
-          className="
-            group
-            inline-flex
-            items-center
-            gap-4
-            rounded-full
-            bg-[#080808]
-            px-7
-            py-4
-            text-sm
-            font-medium
-            text-white
-            transition-all
-            duration-300
-            hover:-translate-y-0.5
-          "
+          className="group inline-flex items-center gap-4 rounded-full bg-[#080808] px-7 py-4 text-sm font-medium text-white transition-all duration-300 hover:-translate-y-0.5"
         >
           Quero fazer parte
-
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#b18a4a] text-white transition-transform duration-300 group-hover:translate-x-1">
             <ArrowRight className="h-4 w-4" />
           </span>
@@ -1474,7 +1224,6 @@ export function Footer() {
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-[11px] font-medium tracking-tight">
                 AG
               </span>
-
               <span className="text-sm font-medium">
                 Instituto Acesso Global
               </span>
@@ -1519,52 +1268,27 @@ export function Footer() {
               >
                 <FaTiktok className="h-4 w-4" />
               </a>
-
-              
             </div>
           </div>
 
           <div className="md:flex md:justify-end">
             <nav className="grid grid-cols-2 gap-x-12 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-3 md:flex-col md:items-start md:gap-4">
-              <a
-                href="#inicio"
-                className="text-xs text-white/45 transition-colors hover:text-white"
-              >
+              <a href="#inicio" className="text-xs text-white/45 transition-colors hover:text-white">
                 Início
               </a>
-
-              <a
-                href="#instituto"
-                className="text-xs text-white/45 transition-colors hover:text-white"
-              >
+              <a href="#instituto" className="text-xs text-white/45 transition-colors hover:text-white">
                 O Instituto
               </a>
-
-              <a
-                href="#modulos"
-                className="text-xs text-white/45 transition-colors hover:text-white"
-              >
+              <a href="#modulos" className="text-xs text-white/45 transition-colors hover:text-white">
                 Conteúdos
               </a>
-
-              <a
-                href="#planos"
-                className="text-xs text-white/45 transition-colors hover:text-white"
-              >
+              <a href="#planos" className="text-xs text-white/45 transition-colors hover:text-white">
                 Planos
               </a>
-
-              <a
-                href="#evanio"
-                className="text-xs text-white/45 transition-colors hover:text-white"
-              >
+              <a href="#evanio" className="text-xs text-white/45 transition-colors hover:text-white">
                 Evanio Vale
               </a>
-
-              <a
-                href="#faq"
-                className="text-xs text-white/45 transition-colors hover:text-white"
-              >
+              <a href="#faq" className="text-xs text-white/45 transition-colors hover:text-white">
                 FAQ
               </a>
             </nav>
@@ -1572,10 +1296,7 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col justify-between gap-3 pt-7 text-[10px] uppercase tracking-[0.18em] text-white/25 sm:flex-row">
-          <span>
-            © {new Date().getFullYear()} Instituto Acesso Global
-          </span>
-
+          <span>© {new Date().getFullYear()} Instituto Acesso Global</span>
           <span>Todos os direitos reservados</span>
         </div>
       </div>
@@ -1604,11 +1325,7 @@ export function AuthorityProof() {
               <span className="text-[10px] tracking-[0.25em] text-[#b18a4a]">
                 {item.number}
               </span>
-
-              <h3 className="mt-8 text-2xl font-medium">
-                {item.title}
-              </h3>
-
+              <h3 className="mt-8 text-2xl font-medium">{item.title}</h3>
               <p className="mt-4 text-sm leading-6 text-white/50">
                 {item.text}
               </p>

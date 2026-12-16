@@ -195,6 +195,7 @@ Deno.serve(async (req: Request) => {
     };
 
     // O banco aplica o frete fixo de R$ 35,00.
+    // Também valida o limite acumulado de 3 livros por CPF.
     const { data: createdOrder, error: orderError } =
       await supabase.rpc("create_order_fixed_shipping", {
         p_order: order,
@@ -202,6 +203,23 @@ Deno.serve(async (req: Request) => {
 
     if (orderError) {
       console.error("Erro ao criar pedido:", orderError);
+
+      if (orderError.message?.includes("CPF_BOOK_LIMIT_REACHED")) {
+        return jsonResponse(
+          {
+            error:
+              "Este CPF já atingiu o limite de 3 livros. Não é possível adicionar mais unidades.",
+          },
+          400,
+        );
+      }
+
+      if (orderError.message?.includes("INVALID_QUANTITY")) {
+        return jsonResponse(
+          { error: "Quantidade de livros inválida." },
+          400,
+        );
+      }
 
       return jsonResponse(
         { error: "Não foi possível registrar o pedido." },

@@ -10,14 +10,13 @@ import {
   Header,
   Hero,
   HowItWorks,
-  Marquee,
   Modules,
   Objections,
   Pricing,
   PricingModal,
-  Presentation,
   PublicationsMarquee,
 } from "@/components";
+import Testimonials from "@/components/Testimonials";
 import { useRevealAll } from "@/hooks/use-reveal";
 
 function ScrollProgress() {
@@ -115,16 +114,13 @@ export default function InstituteHome() {
       <main>
         <Hero onOpenPricing={openPricing} />
 
-        {/* VITRINE EM MOVIMENTO */}
         <PublicationsMarquee />
-
-        <Presentation onOpenPricing={openPricing} />
 
         <Dores onOpenPricing={openPricing} />
 
-        <Marquee tone="light" />
-
         <Modules onOpenPricing={openPricing} />
+
+        <Testimonials />
 
         <About onOpenPricing={openPricing} />
 

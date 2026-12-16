@@ -35,3 +35,6 @@ dist-ssr
 
 .vercel
 .env*
+public/videos/depoimento-02.mp4
+public/videos/depoimento-03.mp4
+public/videos/depoimento-04.mp4
