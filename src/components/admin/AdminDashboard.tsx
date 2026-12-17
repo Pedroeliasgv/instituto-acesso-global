@@ -291,7 +291,7 @@ export default function AdminDashboard({
   onOpenOrders,
   onOpenInventory,
 }: Props) {
-  const [period, setPeriod] = useState<Period>("7");
+  const [period, setPeriod] = useState<Period>("all");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);

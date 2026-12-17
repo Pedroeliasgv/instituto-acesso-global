@@ -1,5 +1,10 @@
 
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Menu,
+  PackageSearch,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FaFacebook,
@@ -250,6 +255,15 @@ export function Header({ onOpenPricing }: HeaderProps) {
             })}
           </div>
 
+          {/* Acompanhamento de pedidos */}
+          <a
+            href="/rastrear"
+            className="hidden items-center gap-2 rounded-full border border-white/30 px-4 py-3 font-display text-[0.62rem] font-bold uppercase tracking-[0.1em] text-white transition-all duration-300 hover:border-white hover:bg-white hover:text-[#080808] xl:inline-flex"
+          >
+            <PackageSearch size={16} aria-hidden="true" />
+            Acompanhar pedido
+          </a>
+
           <button
             type="button"
             onClick={onOpenPricing}
@@ -314,6 +328,19 @@ export function Header({ onOpenPricing }: HeaderProps) {
               </a>
             ))}
           </nav>
+
+          {/* Acompanhamento de pedidos no celular */}
+          <a
+            href="/rastrear"
+            onClick={closeMenu}
+            className="mb-5 flex min-h-14 items-center justify-between rounded-lg bg-white px-5 py-4 text-sm font-bold uppercase tracking-[0.08em] text-[#080808] transition-colors hover:bg-[#e8e4dc]"
+          >
+            <span className="flex items-center gap-3">
+              <PackageSearch size={20} />
+              Acompanhar meu pedido
+            </span>
+            <ArrowUpRight size={18} />
+          </a>
 
           <div className="border-t border-white/20 py-5">
             <div className="flex items-center gap-5">

@@ -26,6 +26,8 @@ type AccessState =
   | "login"
   | "error";
 
+type TrackingStatus = "pending" | "posted" | "delivered";
+
 export default function Admin() {
   const [activeSection, setActiveSection] =
     useState<AdminSection>("dashboard");
@@ -39,7 +41,6 @@ export default function Admin() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
-  // AUTENTICAÇÃO E AUTORIZAÇÃO
   const [userId, setUserId] = useState<string | null>(null);
   const [accessState, setAccessState] =
     useState<AccessState>("loading");
@@ -50,7 +51,7 @@ export default function Admin() {
   const [password, setPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Verifica a sessão atual e acompanha alterações de autenticação.
+  // AUTENTICAÇÃO
   useEffect(() => {
     let mounted = true;
 
@@ -58,7 +59,6 @@ export default function Admin() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
-
       setUserId(session?.user?.id ?? null);
     });
 
@@ -86,7 +86,7 @@ export default function Admin() {
     };
   }, []);
 
-  // Confere se o usuário autenticado realmente é administrador.
+  // AUTORIZAÇÃO
   useEffect(() => {
     if (!authReady) return;
 
@@ -125,10 +125,7 @@ export default function Admin() {
 
         await supabase.auth.signOut();
 
-        if (active) {
-          setAccessState("login");
-        }
-
+        if (active) setAccessState("login");
         return;
       }
 
@@ -173,6 +170,7 @@ export default function Admin() {
     }
   }
 
+  // CARREGA TODOS OS PEDIDOS E REGISTRA O RESULTADO NO CONSOLE.
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
       .from("orders")
@@ -205,18 +203,28 @@ export default function Admin() {
         asaas_payment_id,
         created_at
       `)
-      // Preserva todos os pedidos anteriores a esta mudança.
-      // A partir do marco, exibe somente pedidos com pagamento confirmado.
-      .or(
-        "created_at.lt.2026-12-13T15:00:00.000Z,payment_status.eq.paid"
-      )
       .order("created_at", { ascending: false });
 
-    if (error) throw error;
+    if (error) {
+      console.error("ERRO AO BUSCAR PEDIDOS:", error);
+      throw error;
+    }
 
-    setOrders((data ?? []) as AdminOrder[]);
+    const receivedOrders = (data ?? []) as AdminOrder[];
+
+    console.log("PEDIDOS RECEBIDOS DO SUPABASE:", receivedOrders);
+    console.log("TOTAL RECEBIDO:", receivedOrders.length);
+    console.log(
+      "PEDIDOS PAGOS RECEBIDOS:",
+      receivedOrders.filter(
+        (order) => order.payment_status === "paid"
+      ).length
+    );
+
+    setOrders(receivedOrders);
   }, []);
 
+  // ESTOQUE
   const loadInventory = useCallback(async () => {
     const [stockResult, movementResult] = await Promise.all([
       supabase
@@ -241,6 +249,7 @@ export default function Admin() {
     );
   }, []);
 
+  // ATUALIZAÇÃO GERAL
   const refreshAll = useCallback(
     async (showLoading = false) => {
       if (showLoading) {
@@ -254,7 +263,7 @@ export default function Admin() {
       try {
         await Promise.all([loadOrders(), loadInventory()]);
       } catch (err) {
-        console.error(err);
+        console.error("ERRO AO ATUALIZAR PAINEL:", err);
         setError("Não foi possível atualizar os dados do painel.");
       } finally {
         setLoading(false);
@@ -265,7 +274,6 @@ export default function Admin() {
     [loadOrders, loadInventory]
   );
 
-  // Só carrega os dados depois da autorização.
   useEffect(() => {
     if (accessState !== "authorized") return;
 
@@ -276,7 +284,7 @@ export default function Admin() {
     return () => window.clearTimeout(timeout);
   }, [accessState, refreshAll]);
 
-  // Atualização automática a cada 60 segundos.
+  // ATUALIZAÇÃO AUTOMÁTICA
   useEffect(() => {
     if (accessState !== "authorized") return;
 
@@ -300,6 +308,7 @@ export default function Admin() {
     setAccessState("login");
   }
 
+  // GERENCIAMENTO DE ESTOQUE
   async function manageInventory(
     action: string,
     quantity: number | null,
@@ -318,8 +327,11 @@ export default function Admin() {
     await loadInventory();
   }
 
+  // RASTREAMENTO INDIVIDUAL
   async function saveShipping(order: AdminOrder) {
-    const trackingUrl = order.tracking_url?.trim() || null;
+    const trackingCode = order.tracking_code?.trim() || "";
+    const trackingUrl = order.tracking_url?.trim() || "";
+    const currentStatus = order.shipping_status || "pending";
 
     if (trackingUrl) {
       try {
@@ -333,33 +345,73 @@ export default function Admin() {
       }
     }
 
-    const now = new Date().toISOString();
+    let status: TrackingStatus;
+    let description: string;
 
-    const updateData = {
-      shipping_status: order.shipping_status || "pending",
-      tracking_code: order.tracking_code?.trim() || null,
-      tracking_url: trackingUrl,
-      shipped_at:
-        order.shipping_status === "pending"
-          ? null
-          : order.shipped_at || now,
-      delivered_at:
-        order.shipping_status === "delivered"
-          ? order.delivered_at || now
-          : null,
-    };
+    if (currentStatus === "pending") {
+      status = "pending";
+      description = "Pedido aguardando postagem.";
+    } else if (currentStatus === "shipped") {
+      status = "posted";
+      description = "Objeto postado e aguardando movimentação.";
 
-    const { error } = await supabase
-      .from("orders")
-      .update(updateData)
-      .eq("id", order.id);
+      if (!trackingCode) {
+        throw new Error(
+          "Informe o código de rastreamento antes de registrar a postagem."
+        );
+      }
+    } else if (currentStatus === "delivered") {
+      status = "delivered";
+      description = "Objeto entregue ao destinatário.";
 
-    if (error) throw error;
+      if (!trackingCode) {
+        throw new Error(
+          "Informe o código de rastreamento antes de registrar a entrega."
+        );
+      }
+    } else {
+      throw new Error("Status de envio inválido.");
+    }
+
+    const eventDate =
+      status === "posted"
+        ? order.shipped_at || new Date().toISOString()
+        : status === "delivered"
+          ? order.delivered_at || new Date().toISOString()
+          : new Date().toISOString();
+
+    const { data, error } = await supabase.functions.invoke(
+      "update-order-tracking",
+      {
+        body: {
+          order_id: order.id,
+          tracking_code: trackingCode,
+          tracking_url: trackingUrl,
+          status,
+          description,
+          location: "",
+          event_date: eventDate,
+        },
+      }
+    );
+
+    if (error) {
+      console.error("Erro ao atualizar rastreamento:", error);
+      throw new Error(
+        "Não foi possível atualizar o rastreamento. Verifique sua sessão e tente novamente."
+      );
+    }
+
+    if (data?.error || !data?.success) {
+      throw new Error(
+        data?.error || "Não foi possível salvar a movimentação."
+      );
+    }
 
     await loadOrders();
   }
 
-  // Permite marcar manualmente como pago somente após confirmação do recebimento.
+  // MARCA PEDIDO COMO PAGO
   async function markOrderAsPaid(orderId: string) {
     const order = orders.find((item) => item.id === orderId);
 
@@ -389,7 +441,7 @@ export default function Admin() {
     await loadOrders();
   }
 
-  // Atualiza o status de envio de vários pedidos selecionados.
+  // ATUALIZAÇÃO EM LOTE DO RASTREAMENTO
   async function saveBulkShipping(ids: string[], status: string) {
     const allowedStatuses = ["pending", "shipped", "delivered"];
 
@@ -423,32 +475,92 @@ export default function Admin() {
       );
     }
 
-    const now = new Date().toISOString();
-
-    const updateData = {
-      shipping_status: status,
-      shipped_at: status === "pending" ? null : now,
-      delivered_at: status === "delivered" ? now : null,
-    };
-
-    const { data, error } = await supabase
-      .from("orders")
-      .update(updateData)
-      .in("id", uniqueIds)
-      .select("id");
-
-    if (error) throw error;
-
-    if (!data || data.length !== uniqueIds.length) {
-      throw new Error(
-        "Nem todos os pedidos foram atualizados. Atualize a lista e confira as permissões."
+    if (status === "pending") {
+      const alreadyPosted = selectedOrders.some(
+        (order) => order.shipping_status !== "pending"
       );
+
+      if (alreadyPosted) {
+        throw new Error(
+          "Não é possível voltar pedidos já postados ou entregues para aguardando postagem pela atualização em lote."
+        );
+      }
+    }
+
+    if (status !== "pending") {
+      const withoutTracking = selectedOrders.filter(
+        (order) => !order.tracking_code?.trim()
+      );
+
+      if (withoutTracking.length > 0) {
+        throw new Error(
+          `${withoutTracking.length} pedido(s) não possuem código de rastreamento. Informe o código individualmente antes de atualizar em lote.`
+        );
+      }
+    }
+
+    const eventStatus: TrackingStatus =
+      status === "pending"
+        ? "pending"
+        : status === "shipped"
+          ? "posted"
+          : "delivered";
+
+    const description =
+      status === "pending"
+        ? "Pedido aguardando postagem."
+        : status === "shipped"
+          ? "Objeto postado e aguardando movimentação."
+          : "Objeto entregue ao destinatário.";
+
+    for (const order of selectedOrders) {
+      const now = new Date().toISOString();
+
+      const eventDate =
+        status === "shipped"
+          ? order.shipped_at || now
+          : status === "delivered"
+            ? order.delivered_at || now
+            : now;
+
+      const { data, error } = await supabase.functions.invoke(
+        "update-order-tracking",
+        {
+          body: {
+            order_id: order.id,
+            tracking_code: order.tracking_code?.trim() || "",
+            tracking_url: order.tracking_url?.trim() || "",
+            status: eventStatus,
+            description,
+            location: "",
+            event_date: eventDate,
+          },
+        }
+      );
+
+      if (error) {
+        console.error(`Erro ao atualizar pedido ${order.id}:`, error);
+        await loadOrders();
+
+        throw new Error(
+          "Falha ao atualizar um dos pedidos. A lista foi atualizada; confira quais foram processados antes de tentar novamente."
+        );
+      }
+
+      if (data?.error || !data?.success) {
+        await loadOrders();
+
+        throw new Error(
+          data?.error ||
+            "Falha ao registrar uma das movimentações. Confira os pedidos atualizados."
+        );
+      }
     }
 
     await loadOrders();
   }
 
-  // Exclui pedidos pendentes usando a função protegida do banco.
+  // EXCLUSÃO DE PEDIDOS PENDENTES
   async function deletePendingOrders(ids: string[]) {
     const uniqueIds = [...new Set(ids)];
 
@@ -498,6 +610,7 @@ export default function Admin() {
     return deletedCount;
   }
 
+  // EXPORTAÇÃO CSV
   function exportOrders(filteredOrders: AdminOrder[]) {
     const headers = [
       "Pedido",
@@ -604,7 +717,7 @@ export default function Admin() {
     0
   );
 
-  // TELA DE CARREGAMENTO DA AUTENTICAÇÃO
+  // CARREGAMENTO
   if (
     accessState === "loading" ||
     accessState === "checking"
@@ -630,7 +743,7 @@ export default function Admin() {
     );
   }
 
-  // TELA DE LOGIN
+  // LOGIN
   if (accessState !== "authorized") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0b0b0b] px-5 text-white">
@@ -694,7 +807,6 @@ export default function Admin() {
 
               <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-4">
                 <Mail size={16} className="text-white/30" />
-
                 <input
                   id="admin-email"
                   type="email"
@@ -718,7 +830,6 @@ export default function Admin() {
 
               <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-4">
                 <LockKeyhole size={16} className="text-white/30" />
-
                 <input
                   id="admin-password"
                   type="password"

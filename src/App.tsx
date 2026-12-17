@@ -9,6 +9,7 @@ const Checkout = lazy(() => import("@/pages/Checkout"));
 const Admin = lazy(() => import("@/pages/Admin"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const LetterToGod = lazy(() => import("@/pages/LetterToGod"));
+const TrackOrder = lazy(() => import("@/pages/TrackOrder"));
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
           <Route path="/intimus" element={<Storefront />} />
           <Route path="/instituto" element={<Navigate to="/" replace />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/rastrear" element={<TrackOrder />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/carta-para-deus" element={<LetterToGod />} />
           <Route path="*" element={<NotFound />} />

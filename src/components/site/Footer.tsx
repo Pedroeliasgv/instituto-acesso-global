@@ -1,3 +1,8 @@
+
+import {
+  PackageSearch,
+} from "lucide-react";
+
 import {
   FaFacebook,
   FaInstagram,
@@ -69,7 +74,10 @@ export function Footer() {
             </div>
           </div>
 
-          <nav className="flex flex-wrap gap-x-7 gap-y-3">
+          <nav
+            aria-label="Links do rodapé"
+            className="flex flex-wrap gap-x-7 gap-y-4"
+          >
             <a
               href="#inicio"
               className="text-xs text-white/45 transition-colors hover:text-white"
@@ -110,6 +118,14 @@ export function Footer() {
               className="text-xs text-white/45 transition-colors hover:text-white"
             >
               FAQ
+            </a>
+
+            <a
+              href="/rastrear"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-white transition-colors hover:text-[#b18a4a]"
+            >
+              <PackageSearch size={15} />
+              Acompanhar pedido
             </a>
           </nav>
         </div>
