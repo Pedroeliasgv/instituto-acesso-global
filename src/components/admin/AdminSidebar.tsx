@@ -6,9 +6,15 @@ import {
   ChartNoAxesCombined,
   LogOut,
   BookOpen,
+  Package,
 } from "lucide-react";
 
-export type AdminSection = "dashboard" | "orders" | "inventory" | "reports";
+export type AdminSection =
+  | "dashboard"
+  | "orders"
+  | "shipping"
+  | "inventory"
+  | "reports";
 
 type Props = {
   activeSection: AdminSection;
@@ -24,6 +30,7 @@ export default function AdminSidebar({
   const menu = [
     { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
     { id: "orders" as const, label: "Pedidos", icon: ShoppingBag },
+    { id: "shipping" as const, label: "Expedição", icon: Package },
     { id: "inventory" as const, label: "Estoque", icon: Boxes },
     { id: "reports" as const, label: "Relatórios", icon: ChartNoAxesCombined },
   ];
@@ -31,7 +38,11 @@ export default function AdminSidebar({
   return (
     <aside className="w-full lg:w-64 lg:min-h-screen bg-[#101010] border-b lg:border-b-0 lg:border-r border-white/10 flex flex-col shrink-0">
       <div className="p-6 border-b border-white/10">
-        <a href="/" aria-label="Intimus — página inicial" className="flex items-center gap-3 text-white transition hover:text-white/75">
+        <a
+          href="/"
+          aria-label="Intimus — página inicial"
+          className="flex items-center gap-3 text-white transition hover:text-white/75"
+        >
           <BookOpen size={24} className="text-white" />
           <div>
             <h1 className="font-semibold tracking-wide">INTIMUS</h1>

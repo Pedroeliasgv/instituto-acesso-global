@@ -12,6 +12,8 @@ import AdminOrders, {
   type AdminOrder,
 } from "@/components/admin/AdminOrders";
 
+import AdminShipping from "@/components/admin/AdminShipping";
+
 import AdminInventory, {
   type InventoryData,
   type InventoryMovement,
@@ -27,6 +29,24 @@ type AccessState =
   | "error";
 
 type TrackingStatus = "pending" | "posted" | "delivered";
+
+type BulkTrackingItem = {
+  order_id: string;
+  tracking_code: string;
+};
+
+type BulkTrackingResult = {
+  order_id: string;
+  tracking_code: string;
+  success: boolean;
+  error?: string;
+};
+
+type BulkTrackingResponse = {
+  imported: number;
+  errors: number;
+  results: BulkTrackingResult[];
+};
 
 export default function Admin() {
   const [activeSection, setActiveSection] =
@@ -170,7 +190,7 @@ export default function Admin() {
     }
   }
 
-  // CARREGA TODOS OS PEDIDOS E REGISTRA O RESULTADO NO CONSOLE.
+  // CARREGA TODOS OS PEDIDOS
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
       .from("orders")
@@ -409,6 +429,60 @@ export default function Admin() {
     }
 
     await loadOrders();
+  }
+
+  // IMPORTAÇÃO DE RASTREAMENTOS EM LOTE
+  async function importBulkTracking(
+    items: BulkTrackingItem[]
+  ): Promise<BulkTrackingResponse> {
+    if (items.length === 0) {
+      throw new Error("Nenhum rastreamento foi selecionado.");
+    }
+
+    if (items.length > 100) {
+      throw new Error("O limite é de 100 rastreamentos por importação.");
+    }
+
+    const { data, error } = await supabase.functions.invoke(
+      "bulk-import-tracking",
+      {
+        body: {
+          items,
+        },
+      }
+    );
+
+    if (error) {
+      console.error("Erro ao importar rastreamentos:", error);
+
+      throw new Error(
+        "Não foi possível conectar à função de importação. Verifique se ela foi publicada no Supabase."
+      );
+    }
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    if (
+      !data ||
+      !Array.isArray(data.results) ||
+      typeof data.imported !== "number" ||
+      typeof data.errors !== "number"
+    ) {
+      throw new Error(
+        "A resposta da importação é inválida. Atualize a página e confira os pedidos."
+      );
+    }
+
+    // Atualiza a tela mesmo quando houve falhas parciais.
+    await loadOrders();
+
+    return {
+      imported: data.imported,
+      errors: data.errors,
+      results: data.results as BulkTrackingResult[],
+    };
   }
 
   // MARCA PEDIDO COMO PAGO
@@ -882,6 +956,7 @@ export default function Admin() {
             <p className="mt-1 text-sm">
               {activeSection === "dashboard" && "Visão geral"}
               {activeSection === "orders" && "Gestão de pedidos"}
+              {activeSection === "shipping" && "Organização de envios"}
               {activeSection === "inventory" && "Controle de estoque"}
               {activeSection === "reports" && "Desempenho comercial"}
             </p>
@@ -936,6 +1011,13 @@ export default function Admin() {
                   onBulkSaveShipping={saveBulkShipping}
                   onBulkDelete={deletePendingOrders}
                   onExport={exportOrders}
+                />
+              )}
+
+              {activeSection === "shipping" && (
+                <AdminShipping
+                  orders={orders}
+                  onImportTracking={importBulkTracking}
                 />
               )}
 
