@@ -56,26 +56,21 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const supabase = createClient(
-      supabaseUrl,
-      serviceRoleKey,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        },
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
       },
-    );
+    });
 
     const body = await req.json();
-
     const token = cleanText(body?.token);
     const cpf = normalizeCpf(body?.cpf);
     const email = normalizeEmail(body?.email);
 
-    let orderId: string | null = null;
+    let orders: any[] = [];
 
-    // OPÇÃO 1: consulta por token público.
+    // Consulta por token público: mantém o comportamento anterior.
     if (token) {
       if (!uuidRegex.test(token)) {
         return jsonResponse(
@@ -86,7 +81,9 @@ Deno.serve(async (req: Request) => {
 
       const { data: order, error } = await supabase
         .from("orders")
-        .select("id")
+        .select(
+          "id, shipping_status, tracking_code, tracking_url, shipped_at, delivered_at, created_at",
+        )
         .eq("public_token", token)
         .eq("payment_status", "paid")
         .maybeSingle();
@@ -106,12 +103,12 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      orderId = order.id;
+      orders = [order];
     } else {
-      // OPÇÃO 2: consulta por CPF e e-mail.
+      // Consulta de todos os pedidos por CPF e e-mail.
       if (!cpf || !email) {
         return jsonResponse(
-          { error: "Informe seu CPF e seu e-mail para consultar o pedido." },
+          { error: "Informe seu CPF e seu e-mail para consultar os pedidos." },
           400,
         );
       }
@@ -133,78 +130,65 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      const { data: order, error } = await supabase
+      const { data, error } = await supabase
         .from("orders")
-        .select("id")
+        .select(
+          "id, shipping_status, tracking_code, tracking_url, shipped_at, delivered_at, created_at",
+        )
         .eq("customer_cpf", cpf)
         .eq("customer_email", email)
         .eq("payment_status", "paid")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .order("created_at", { ascending: false });
 
       if (error) {
         console.error("Erro na consulta por CPF e e-mail:", error);
         return jsonResponse(
-          { error: "Não foi possível consultar o pedido." },
+          { error: "Não foi possível consultar os pedidos." },
           500,
         );
       }
 
-      if (!order) {
+      if (!data || data.length === 0) {
         return jsonResponse(
-          { error: "Não encontramos um pedido pago com esses dados. Confira seu CPF e e-mail e tente novamente." },
+          {
+            error:
+              "Não encontramos pedidos pagos com esses dados. Confira seu CPF e e-mail e tente novamente.",
+          },
           404,
         );
       }
 
-      orderId = order.id;
+      orders = data;
     }
 
-    // Busca apenas os dados necessários para o acompanhamento.
-    const { data: order, error: orderError } = await supabase
-      .from("orders")
-      .select(
-        "shipping_status, tracking_code, tracking_url, shipped_at, delivered_at, created_at",
-      )
-      .eq("id", orderId)
-      .eq("payment_status", "paid")
-      .maybeSingle();
+    // Busca os históricos de todos os pedidos encontrados.
+    const orderIds = orders.map((order) => order.id);
 
-    if (orderError) {
-      console.error("Erro ao carregar pedido:", orderError);
-      return jsonResponse(
-        { error: "Não foi possível carregar o acompanhamento." },
-        500,
-      );
-    }
-
-    if (!order) {
-      return jsonResponse(
-        { error: "Não encontramos um pedido com esses dados." },
-        404,
-      );
-    }
-
-    // Busca o histórico de movimentações.
     const { data: events, error: eventsError } = await supabase
       .from("order_tracking_events")
-      .select("id, status, description, location, event_date")
-      .eq("order_id", orderId)
+      .select("id, order_id, status, description, location, event_date")
+      .in("order_id", orderIds)
       .order("event_date", { ascending: true });
 
     if (eventsError) {
       console.error("Erro ao carregar histórico:", eventsError);
       return jsonResponse(
-        { error: "Não foi possível carregar o histórico do envio." },
+        { error: "Não foi possível carregar o histórico dos envios." },
         500,
       );
     }
 
+    // Associa cada histórico ao seu respectivo pedido.
+    const ordersWithEvents = orders.map((order) => ({
+      ...order,
+      events: (events ?? []).filter(
+        (event) => event.order_id === order.id,
+      ),
+    }));
+
     return jsonResponse({
       success: true,
-      order,
-      events: events ?? [],
+      orders: ordersWithEvents,
     });
   } catch (error) {
     console.error("Erro inesperado:", error);

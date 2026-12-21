@@ -20,6 +20,7 @@ import {
 
 type TrackingEvent = {
   id: string;
+  order_id: string;
   status: string;
   description: string;
   location: string | null;
@@ -27,12 +28,14 @@ type TrackingEvent = {
 };
 
 type TrackingOrder = {
+  id: string;
   shipping_status: string;
   tracking_code: string | null;
   tracking_url: string | null;
   shipped_at: string | null;
   delivered_at: string | null;
   created_at: string;
+  events: TrackingEvent[];
 };
 
 const statusLabels: Record<string, string> = {
@@ -64,6 +67,159 @@ function formatCpf(value: string) {
     .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 }
 
+function OrderCard({ order }: { order: TrackingOrder }) {
+  const events = order.events ?? [];
+
+  const currentStatus = events.length
+    ? events[events.length - 1].status
+    : order.shipping_status || "pending";
+
+  const isDelivered = currentStatus === "delivered";
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-2xl border border-[#e6e1d8] bg-white p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-[#928b7e]">
+              Pedido realizado em
+            </p>
+
+            <p className="mt-2 text-sm font-medium">
+              {formatDate(order.created_at)}
+            </p>
+
+            <p className="mt-4 text-xs uppercase tracking-wider text-[#928b7e]">
+              Status do pedido
+            </p>
+
+            <h2 className="mt-2 text-xl font-semibold">
+              {statusLabels[currentStatus] ?? "Em atualização"}
+            </h2>
+          </div>
+
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eeece5]">
+            {isDelivered ? (
+              <PackageCheck size={22} />
+            ) : currentStatus === "pending" ? (
+              <Clock3 size={22} />
+            ) : (
+              <Truck size={22} />
+            )}
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-[#eeeae3] pt-5">
+          <p className="text-xs text-[#928b7e]">
+            Código de rastreamento
+          </p>
+
+          {order.tracking_code ? (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+              <span className="font-mono text-base font-semibold tracking-wide">
+                {order.tracking_code}
+              </span>
+
+              {order.tracking_url && (
+                <a
+                  href={order.tracking_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-medium underline underline-offset-4"
+                >
+                  Consultar código
+                </a>
+              )}
+            </div>
+          ) : (
+            <p className="mt-2 text-sm leading-6 text-[#77736b]">
+              Seu pedido ainda está aguardando a postagem. Assim que
+              ele for enviado, o código de rastreamento aparecerá aqui.
+            </p>
+          )}
+        </div>
+
+        {isDelivered && order.delivered_at && (
+          <div className="mt-5 flex items-center gap-2 rounded-xl bg-[#f0f2eb] p-4 text-sm text-[#536047]">
+            <CheckCircle2 size={19} />
+            Pedido entregue em {formatDate(order.delivered_at)}.
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-[#e6e1d8] bg-white p-6 sm:p-8">
+        <h2 className="text-lg font-semibold">
+          Histórico de movimentações
+        </h2>
+
+        {events.length > 0 ? (
+          <div className="mt-7">
+            {events.map((event, index) => {
+              const isLast = index === events.length - 1;
+
+              return (
+                <div
+                  key={event.id}
+                  className="relative flex gap-4 pb-8 last:pb-0"
+                >
+                  {!isLast && (
+                    <div className="absolute left-[11px] top-7 h-full w-px bg-[#e5e0d7]" />
+                  )}
+
+                  <div className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eeece5]">
+                    {isLast ? (
+                      <CheckCircle2 size={16} />
+                    ) : (
+                      <div className="h-2 w-2 rounded-full bg-[#aaa294]" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">
+                      {statusLabels[event.status] ?? event.status}
+                    </p>
+
+                    <p className="mt-1 text-sm leading-6 text-[#77736b]">
+                      {event.description}
+                    </p>
+
+                    {event.location && (
+                      <p className="mt-2 flex items-center gap-1 text-xs text-[#928b7e]">
+                        <MapPin size={13} />
+                        {event.location}
+                      </p>
+                    )}
+
+                    <p className="mt-2 text-xs text-[#aaa397]">
+                      {formatDate(event.event_date)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-xl bg-[#f7f5f1] p-5">
+            <Clock3
+              size={21}
+              className="mb-3 text-[#928b7e]"
+            />
+
+            <p className="text-sm font-medium">
+              Aguardando a postagem
+            </p>
+
+            <p className="mt-1 text-sm leading-6 text-[#77736b]">
+              Assim que seu pedido for postado, as informações de
+              rastreamento aparecerão aqui.
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 export default function TrackOrder() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
@@ -71,9 +227,7 @@ export default function TrackOrder() {
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
 
-  const [order, setOrder] = useState<TrackingOrder | null>(null);
-  const [events, setEvents] = useState<TrackingEvent[]>([]);
-
+  const [orders, setOrders] = useState<TrackingOrder[]>([]);
   const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(Boolean(token));
@@ -82,8 +236,7 @@ export default function TrackOrder() {
     async (credentials?: { cpf: string; email: string }) => {
       setLoading(true);
       setError("");
-      setOrder(null);
-      setEvents([]);
+      setOrders([]);
 
       try {
         const body = token
@@ -100,7 +253,7 @@ export default function TrackOrder() {
 
         if (functionError) {
           throw new Error(
-            data?.error || "Não foi possível consultar o pedido.",
+            data?.error || "Não foi possível consultar os pedidos.",
           );
         }
 
@@ -108,18 +261,19 @@ export default function TrackOrder() {
           throw new Error(data.error);
         }
 
-        if (!data?.order) {
-          throw new Error("Não foi possível localizar as informações do pedido.");
+        if (!Array.isArray(data?.orders) || data.orders.length === 0) {
+          throw new Error(
+            "Não foi possível localizar as informações dos pedidos.",
+          );
         }
 
-        setOrder(data.order);
-        setEvents(data.events ?? []);
+        setOrders(data.orders);
         setSearched(true);
       } catch (err) {
         setError(
           err instanceof Error
             ? err.message
-            : "Não foi possível consultar seu pedido.",
+            : "Não foi possível consultar seus pedidos.",
         );
         setSearched(true);
       } finally {
@@ -152,21 +306,12 @@ export default function TrackOrder() {
   };
 
   const handleNewSearch = () => {
-    setOrder(null);
-    setEvents([]);
+    setOrders([]);
     setError("");
     setCpf("");
     setEmail("");
     setSearched(false);
   };
-
-  const currentStatus = events.length
-    ? events[events.length - 1].status
-    : order?.shipping_status === "pending"
-      ? "pending"
-      : order?.shipping_status ?? "pending";
-
-  const isDelivered = currentStatus === "delivered";
 
   return (
     <main className="min-h-screen bg-[#f5f3ef] px-5 py-10 text-[#24231f]">
@@ -193,17 +338,18 @@ export default function TrackOrder() {
           </h1>
 
           <p className="mt-3 text-sm leading-6 text-[#77736b]">
-            Informe seus dados de compra para acompanhar a entrega do seu
-            livro Intimus.
+            Informe seus dados de compra para acompanhar a entrega
+            do seu livro Intimus.
           </p>
         </header>
 
-        {!token && !order && (
+        {!token && orders.length === 0 && (
           <section className="mb-5 rounded-2xl border border-[#e6e1d8] bg-white p-6 sm:p-8">
             <div className="mb-6">
               <h2 className="text-lg font-semibold">
-                Consulte seu pedido
+                Consulte seus pedidos
               </h2>
+
               <p className="mt-2 text-sm leading-6 text-[#77736b]">
                 Utilize o mesmo CPF e e-mail informados no momento da compra.
               </p>
@@ -285,20 +431,20 @@ export default function TrackOrder() {
                 {loading ? (
                   <>
                     <Loader2 size={18} className="animate-spin" />
-                    Consultando pedido...
+                    Consultando pedidos...
                   </>
                 ) : (
                   <>
                     <Search size={18} />
-                    Consultar meu pedido
+                    Consultar meus pedidos
                   </>
                 )}
               </button>
             </form>
 
             <p className="mt-5 text-center text-xs leading-5 text-[#928b7e]">
-              Seus dados são utilizados exclusivamente para localizar seu
-              pedido.
+              Seus dados são utilizados exclusivamente para localizar seus
+              pedidos.
             </p>
           </section>
         )}
@@ -310,7 +456,7 @@ export default function TrackOrder() {
               size={30}
             />
             <p className="text-sm text-[#77736b]">
-              Consultando informações do pedido...
+              Consultando informações dos pedidos...
             </p>
           </div>
         )}
@@ -330,158 +476,40 @@ export default function TrackOrder() {
               {error}
             </p>
 
-            {token ? (
-              <button
-                onClick={() => void loadTracking()}
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#282720] px-5 py-3 text-sm text-white transition hover:bg-black"
-              >
-                <RefreshCw size={15} />
-                Tentar novamente
-              </button>
-            ) : (
-              <button
-                onClick={handleNewSearch}
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#282720] px-5 py-3 text-sm text-white transition hover:bg-black"
-              >
-                <RefreshCw size={15} />
-                Tentar novamente
-              </button>
-            )}
+            <button
+              onClick={() =>
+                token ? void loadTracking() : handleNewSearch()
+              }
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#282720] px-5 py-3 text-sm text-white transition hover:bg-black"
+            >
+              <RefreshCw size={15} />
+              Tentar novamente
+            </button>
           </div>
         )}
 
-        {!loading && order && (
+        {!loading && orders.length > 0 && (
           <div className="space-y-5">
-            <section className="rounded-2xl border border-[#e6e1d8] bg-white p-6 sm:p-8">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs uppercase tracking-wider text-[#928b7e]">
-                    Status do pedido
-                  </p>
-
-                  <h2 className="mt-2 text-xl font-semibold">
-                    {statusLabels[currentStatus] ?? "Em atualização"}
-                  </h2>
-                </div>
-
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eeece5]">
-                  {isDelivered ? (
-                    <PackageCheck size={22} />
-                  ) : currentStatus === "pending" ? (
-                    <Clock3 size={22} />
-                  ) : (
-                    <Truck size={22} />
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-6 border-t border-[#eeeae3] pt-5">
-                <p className="text-xs text-[#928b7e]">
-                  Código de rastreamento
+            {!token && (
+              <div className="rounded-2xl border border-[#e6e1d8] bg-white p-5">
+                <p className="text-sm text-[#77736b]">
+                  Encontramos
                 </p>
 
-                {order.tracking_code ? (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                    <span className="font-mono text-base font-semibold tracking-wide">
-                      {order.tracking_code}
-                    </span>
+                <h2 className="mt-1 text-xl font-semibold">
+                  {orders.length}{" "}
+                  {orders.length === 1 ? "pedido" : "pedidos"}
+                </h2>
 
-                    {order.tracking_url && (
-                      <a
-                        href={order.tracking_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm font-medium underline underline-offset-4"
-                      >
-                        Consultar código
-                      </a>
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-2 text-sm leading-6 text-[#77736b]">
-                    Seu pedido ainda está aguardando a postagem. Assim que
-                    ele for enviado, o código de rastreamento aparecerá aqui.
-                  </p>
-                )}
+                <p className="mt-2 text-sm text-[#77736b]">
+                  Confira abaixo o acompanhamento de cada pedido.
+                </p>
               </div>
+            )}
 
-              {isDelivered && order.delivered_at && (
-                <div className="mt-5 flex items-center gap-2 rounded-xl bg-[#f0f2eb] p-4 text-sm text-[#536047]">
-                  <CheckCircle2 size={19} />
-                  Pedido entregue em {formatDate(order.delivered_at)}.
-                </div>
-              )}
-            </section>
-
-            <section className="rounded-2xl border border-[#e6e1d8] bg-white p-6 sm:p-8">
-              <h2 className="text-lg font-semibold">
-                Histórico de movimentações
-              </h2>
-
-              {events.length > 0 ? (
-                <div className="mt-7">
-                  {events.map((event, index) => {
-                    const isLast = index === events.length - 1;
-
-                    return (
-                      <div
-                        key={event.id}
-                        className="relative flex gap-4 pb-8 last:pb-0"
-                      >
-                        {index !== events.length - 1 && (
-                          <div className="absolute left-[11px] top-7 h-full w-px bg-[#e5e0d7]" />
-                        )}
-
-                        <div className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eeece5]">
-                          {isLast ? (
-                            <CheckCircle2 size={16} />
-                          ) : (
-                            <div className="h-2 w-2 rounded-full bg-[#aaa294]" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold">
-                            {statusLabels[event.status] ?? event.status}
-                          </p>
-
-                          <p className="mt-1 text-sm leading-6 text-[#77736b]">
-                            {event.description}
-                          </p>
-
-                          {event.location && (
-                            <p className="mt-2 flex items-center gap-1 text-xs text-[#928b7e]">
-                              <MapPin size={13} />
-                              {event.location}
-                            </p>
-                          )}
-
-                          <p className="mt-2 text-xs text-[#aaa397]">
-                            {formatDate(event.event_date)}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="mt-6 rounded-xl bg-[#f7f5f1] p-5">
-                  <Clock3
-                    size={21}
-                    className="mb-3 text-[#928b7e]"
-                  />
-
-                  <p className="text-sm font-medium">
-                    Aguardando a postagem
-                  </p>
-
-                  <p className="mt-1 text-sm leading-6 text-[#77736b]">
-                    Assim que seu pedido for postado, as informações de
-                    rastreamento aparecerão aqui.
-                  </p>
-                </div>
-              )}
-            </section>
+            {orders.map((order) => (
+              <OrderCard key={order.id} order={order} />
+            ))}
 
             {!token && (
               <button
@@ -489,7 +517,7 @@ export default function TrackOrder() {
                 className="flex w-full items-center justify-center gap-2 rounded-full border border-[#dcd6cb] bg-transparent px-6 py-3 text-sm font-medium text-[#5f5a50] transition hover:bg-white"
               >
                 <Search size={16} />
-                Consultar outro pedido
+                Consultar outro CPF
               </button>
             )}
 
