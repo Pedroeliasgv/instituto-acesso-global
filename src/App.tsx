@@ -10,6 +10,7 @@ const Admin = lazy(() => import("@/pages/Admin"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const LetterToGod = lazy(() => import("@/pages/LetterToGod"));
 const TrackOrder = lazy(() => import("@/pages/TrackOrder"));
+const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
 
 function App() {
   return (
@@ -29,6 +30,10 @@ function App() {
           <Route path="/rastrear" element={<TrackOrder />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/carta-para-deus" element={<LetterToGod />} />
+          <Route
+            path="/politica-de-privacidade"
+            element={<PrivacyPolicy />}
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
