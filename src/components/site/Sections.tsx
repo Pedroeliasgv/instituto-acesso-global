@@ -1,5 +1,4 @@
-﻿
-import { ArrowRight, Check, ChevronDown } from "lucide-react";
+﻿import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -416,7 +415,6 @@ export function About({ onOpenPricing }: HeroProps) {
   );
 }
 
-
 /* -------------------------------------------------------------------------- */
 /* MODULES                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -567,7 +565,6 @@ export function Modules({ onOpenPricing }: ModulesProps) {
         </div>
       </div>
 
-      {/* MODAL DO MÓDULO */}
       {activeModule && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md sm:p-6"
@@ -580,7 +577,6 @@ export function Modules({ onOpenPricing }: ModulesProps) {
             className="relative my-auto w-full max-w-[850px] overflow-hidden rounded-2xl border border-white/10 bg-[#111111] shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            {/* CAPA */}
             <div className="relative h-[260px] sm:h-[340px]">
               <img
                 src={activeModule.image}
@@ -613,11 +609,9 @@ export function Modules({ onOpenPricing }: ModulesProps) {
               </div>
             </div>
 
-            {/* INFORMAÇÕES */}
             <div className="px-6 pb-8 pt-2 sm:px-9 sm:pb-10">
               <div className="mb-8 h-px w-16 bg-[#b18a4a]" />
 
-              {/* INTRODUÇÃO */}
               <div>
                 <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#d4ad72]">
                   Sobre este módulo
@@ -628,7 +622,6 @@ export function Modules({ onOpenPricing }: ModulesProps) {
                 </p>
               </div>
 
-              {/* CONTEÚDO */}
               <div className="mt-10 border-t border-white/10 pt-8">
                 <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-[#d4ad72]">
                   O que você vai aprofundar
@@ -652,7 +645,6 @@ export function Modules({ onOpenPricing }: ModulesProps) {
                 </div>
               </div>
 
-              {/* OBJETIVO */}
               <div className="mt-9 rounded-xl border border-[#b18a4a]/20 bg-[#b18a4a]/[0.06] p-6 sm:p-7">
                 <div className="flex items-center gap-3">
                   <span className="h-px w-7 bg-[#b18a4a]" />
@@ -667,7 +659,6 @@ export function Modules({ onOpenPricing }: ModulesProps) {
                 </p>
               </div>
 
-              {/* CTA */}
               <div className="mt-9 flex flex-col gap-5 border-t border-white/10 pt-7 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-[#d4ad72]">
@@ -1295,9 +1286,21 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 pt-7 text-[10px] uppercase tracking-[0.18em] text-white/25 sm:flex-row">
-          <span>© {new Date().getFullYear()} Instituto Acesso Global</span>
-          <span>Todos os direitos reservados</span>
+        <div className="flex flex-col justify-between gap-4 pt-7 text-[10px] uppercase tracking-[0.18em] text-white/25 sm:flex-row sm:items-center">
+          <span>
+            © {new Date().getFullYear()} Instituto Acesso Global
+          </span>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <a
+              href="/politica-de-privacidade"
+              className="transition-colors hover:text-white/70"
+            >
+              Política de Privacidade
+            </a>
+
+            <span>Todos os direitos reservados</span>
+          </div>
         </div>
       </div>
     </footer>

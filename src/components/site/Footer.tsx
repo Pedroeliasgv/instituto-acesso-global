@@ -63,7 +63,7 @@ export function Footer() {
               </a>
 
               <a
-                href="https://www.tiktok.com/@profetaevaniovale?_r=1&_t=ZS-9AO7Scxn3TE"
+                href="https://www.tiktok.com/@evanio_vale"
                 target="_blank"
                 rel="noreferrer"
                 aria-label="TikTok"
@@ -130,12 +130,21 @@ export function Footer() {
           </nav>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 pt-7 text-[10px] uppercase tracking-[0.18em] text-white/25 sm:flex-row">
+        <div className="flex flex-col justify-between gap-4 pt-7 text-[10px] uppercase tracking-[0.18em] text-white/25 sm:flex-row sm:items-center">
           <span>
             © {new Date().getFullYear()} Instituto Acesso Global
           </span>
 
-          <span>Todos os direitos reservados</span>
+          <div className="flex flex-wrap items-center gap-5">
+            <a
+              href="/politica-de-privacidade"
+              className="transition-colors hover:text-white/70"
+            >
+              Política de Privacidade
+            </a>
+
+            <span>Todos os direitos reservados</span>
+          </div>
         </div>
       </div>
     </footer>
