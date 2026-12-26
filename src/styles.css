@@ -1,4 +1,5 @@
-﻿@import "tailwindcss" source(none);
+﻿
+@import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
@@ -215,10 +216,6 @@
   line-height: 0.76;
 }
 
-/*
-  Mantido como fallback para outros componentes.
-  O Hero principal usa object-position diretamente no JSX.
-*/
 .hero-image > img {
   object-position: 50% 32%;
 }
@@ -238,11 +235,6 @@
 
 /* =========================================================
    REVEAL ANIMATION
-
-   IMPORTANTE:
-   O transform fica somente no elemento .reveal.
-   O posicionamento externo do Hero usa top/left,
-   evitando conflito entre animação e posicionamento.
 ========================================================= */
 
 .reveal {
@@ -447,7 +439,7 @@
 }
 
 /* =========================================================
-   BRAND INTRO
+   BRAND INTRO — CINEMATIC OPENING
 ========================================================= */
 
 .brand-intro {
@@ -455,24 +447,27 @@
   z-index: 120;
   inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
   background: #080808;
   color: #f4f1eb;
-  animation: brand-intro-exit 700ms cubic-bezier(0.76, 0, 0.24, 1) both;
+  animation: brand-intro-exit 1500ms cubic-bezier(0.76, 0, 0.24, 1) both;
 }
 
-.brand-intro-mark {
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  place-items: center;
-  border: 1px solid rgb(244 241 235 / 55%);
-  font-family: var(--font-display);
-  font-size: 0.9rem;
-  font-weight: 700;
+.brand-intro-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.brand-intro-logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0;
+  animation: brand-logo-enter 650ms ease-out 100ms forwards;
 }
 
 .brand-intro-name {
@@ -480,11 +475,59 @@
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
+  opacity: 0;
+  animation: brand-name-enter 500ms ease-out 450ms forwards;
+}
+
+.brand-intro-loader {
+  width: 110px;
+  height: 1px;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  background: rgb(255 255 255 / 12%);
+}
+
+.brand-intro-loader-progress {
+  width: 100%;
+  height: 100%;
+  background: #c5a46d;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: brand-loader 950ms cubic-bezier(0.65, 0, 0.35, 1) 450ms forwards;
+}
+
+@keyframes brand-logo-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.88);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes brand-name-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes brand-loader {
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes brand-intro-exit {
-  0%,
-  65% {
+  0%, 75% {
     opacity: 1;
     visibility: visible;
   }
@@ -492,7 +535,6 @@
   100% {
     opacity: 0;
     visibility: hidden;
-    pointer-events: none;
   }
 }
 
@@ -573,6 +615,15 @@
     animation: none;
   }
 
+  .brand-intro-logo,
+  .brand-intro-name {
+    opacity: 1;
+  }
+
+  .brand-intro-loader-progress {
+    transform: scaleX(1);
+  }
+
   .cinematic-frame {
     border-radius: 0;
     transform: none;
@@ -634,7 +685,6 @@
   will-change: transform;
 }
 
-
 @keyframes hero-gold-pulse {
   0%, 100% {
     box-shadow:
@@ -652,7 +702,6 @@
   }
 }
 
-
 @keyframes hero-color-blink {
   0%, 49% {
     background-color: #E5A75E;
@@ -666,7 +715,6 @@
     border-color: #E5A75E;
   }
 }
-
 
 @keyframes hero-breathe {
   0%, 100% {

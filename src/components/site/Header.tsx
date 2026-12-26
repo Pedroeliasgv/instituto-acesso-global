@@ -38,7 +38,7 @@ const socialLinks = [
   },
   {
     label: "TikTok",
-    href: "https://www.tiktok.com/@profetaevaniovale?_r=1&_t=ZS-9AO7Scxn3TE",
+    href: "https://www.tiktok.com/@evanio_vale?_r=1&_t=ZS-9AO7Scxn3TE",
     icon: FaTiktok,
   },
 ];
@@ -58,9 +58,12 @@ export function Logo({ className }: { className?: string }) {
       className={cn("flex items-center gap-3 text-on-dark", className)}
       aria-label="Instituto Acesso Global — início"
     >
-      <span className="grid h-9 w-9 place-items-center border border-current font-display text-sm font-bold">
-        AG
-      </span>
+      <img
+        src="/logo-instituto.png"
+        alt=""
+        aria-hidden="true"
+        className="h-10 w-10 shrink-0 object-contain brightness-0 invert"
+      />
 
       <span className="leading-none">
         <span className="block text-[0.58rem] font-semibold uppercase tracking-[0.24em] opacity-60">
@@ -255,7 +258,6 @@ export function Header({ onOpenPricing }: HeaderProps) {
             })}
           </div>
 
-          {/* Acompanhamento de pedidos */}
           <a
             href="/rastrear"
             className="hidden items-center gap-2 rounded-full border border-white/30 px-4 py-3 font-display text-[0.62rem] font-bold uppercase tracking-[0.1em] text-white transition-all duration-300 hover:border-white hover:bg-white hover:text-[#080808] xl:inline-flex"
@@ -329,7 +331,6 @@ export function Header({ onOpenPricing }: HeaderProps) {
             ))}
           </nav>
 
-          {/* Acompanhamento de pedidos no celular */}
           <a
             href="/rastrear"
             onClick={closeMenu}

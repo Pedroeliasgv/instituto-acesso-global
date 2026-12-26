@@ -1,6 +1,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { sendGmail } from "../_shared/gmail.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -38,6 +39,82 @@ function moneyToCents(value: unknown): number | null {
 
 function safeString(value: unknown): string {
   return String(value ?? "").trim();
+}
+
+// =====================================================
+// E-MAIL DE CONFIRMAÇÃO
+// =====================================================
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+
+    return entities[char];
+  });
+}
+
+async function sendPaymentConfirmation(order: {
+  id: string | number;
+  customer_name: string;
+  customer_email: string;
+  quantity: number;
+  total: number;
+}) {
+  try {
+    const name = escapeHtml(order.customer_name);
+    const quantity = Number(order.quantity);
+
+    const total = (Number(order.total) / 100).toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    });
+
+    await sendGmail({
+      to: order.customer_email,
+      subject: "Pagamento confirmado — Instituto Acesso Global",
+      html: `
+        <div style="font-family: Arial, sans-serif; color: #222; max-width: 600px; margin: 0 auto; line-height: 1.6;">
+          <h2 style="color: #222;">Pagamento confirmado!</h2>
+
+          <p>Olá, ${name}!</p>
+
+          <p>
+            Recebemos a confirmação do pagamento do seu pedido do livro
+            <strong>Intimus — 10 passos para ter mais intimidade com Deus</strong>.
+          </p>
+
+          <div style="background: #f5f5f5; padding: 18px; border-radius: 8px; margin: 20px 0;">
+            <p><strong>Pedido:</strong> #${escapeHtml(order.id)}</p>
+            <p><strong>Quantidade:</strong> ${quantity} livro(s)</p>
+            <p><strong>Total pago:</strong> ${total}</p>
+          </div>
+
+          <p>
+            Seu pedido seguirá para preparação e envio.
+            Avisaremos por e-mail quando ele for postado.
+          </p>
+
+          <p>Obrigado pela confiança!</p>
+
+          <p><strong>Instituto Acesso Global</strong></p>
+        </div>
+      `,
+    });
+
+    console.log("E-mail de confirmação enviado:", order.id);
+  } catch (error) {
+    // A falha no e-mail não pode interromper a confirmação do pagamento.
+    console.error("Falha ao enviar confirmação do pedido:", {
+      orderId: order.id,
+      error: error instanceof Error ? error.message : "Erro desconhecido",
+    });
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -140,7 +217,7 @@ Deno.serve(async (req: Request) => {
       const { data: order, error: orderError } = await supabase
         .from("orders")
         .select(
-          "id, total, payment_status, payment_method, asaas_checkout_id",
+          "id, total, payment_status, payment_method, asaas_checkout_id, customer_name, customer_email, quantity",
         )
         .eq("asaas_checkout_id", checkoutId)
         .maybeSingle();
@@ -246,6 +323,11 @@ Deno.serve(async (req: Request) => {
         });
       }
 
+      // Só envia depois da confirmação efetiva no banco.
+      if (order.customer_email) {
+        await sendPaymentConfirmation(order);
+      }
+
       return jsonResponse({
         received: true,
         paid: true,
@@ -316,7 +398,7 @@ Deno.serve(async (req: Request) => {
     let { data: order, error: orderError } = await supabase
       .from("orders")
       .select(
-        "id, total, payment_status, payment_method, asaas_payment_id, asaas_checkout_id",
+        "id, total, payment_status, payment_method, asaas_payment_id, asaas_checkout_id, customer_name, customer_email, quantity",
       )
       .eq("asaas_payment_id", paymentId)
       .maybeSingle();
@@ -335,7 +417,7 @@ Deno.serve(async (req: Request) => {
       const result = await supabase
         .from("orders")
         .select(
-          "id, total, payment_status, payment_method, asaas_payment_id, asaas_checkout_id",
+          "id, total, payment_status, payment_method, asaas_payment_id, asaas_checkout_id, customer_name, customer_email, quantity",
         )
         .eq("asaas_checkout_id", checkoutSession)
         .maybeSingle();
@@ -358,7 +440,7 @@ Deno.serve(async (req: Request) => {
       const result = await supabase
         .from("orders")
         .select(
-          "id, total, payment_status, payment_method, asaas_payment_id, asaas_checkout_id",
+          "id, total, payment_status, payment_method, asaas_payment_id, asaas_checkout_id, customer_name, customer_email, quantity",
         )
         .eq("id", externalReference)
         .maybeSingle();
@@ -593,6 +675,11 @@ Deno.serve(async (req: Request) => {
       paymentStatus: newStatus,
       paymentId,
     });
+
+  
+    if (newStatus === "paid" && order.customer_email) {
+      await sendPaymentConfirmation(order);
+    }
 
     return jsonResponse({
       received: true,

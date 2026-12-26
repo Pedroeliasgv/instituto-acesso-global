@@ -71,15 +71,14 @@ function BrandIntro() {
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    const delay = window.matchMedia(
+    const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
-    ).matches
-      ? 0
-      : 700;
+    ).matches;
 
-    const timeout = window.setTimeout(() => {
-      setVisible(false);
-    }, delay);
+    const timeout = window.setTimeout(
+      () => setVisible(false),
+      reducedMotion ? 0 : 1500,
+    );
 
     return () => window.clearTimeout(timeout);
   }, []);
@@ -88,10 +87,21 @@ function BrandIntro() {
 
   return (
     <div aria-hidden="true" className="brand-intro">
-      <span className="brand-intro-mark">AG</span>
-      <span className="brand-intro-name">
-        Instituto Acesso Global
-      </span>
+      <div className="brand-intro-content">
+        <img
+          src="/logo-instituto.png"
+          alt=""
+          className="brand-intro-logo"
+        />
+
+        <span className="brand-intro-name">
+          Instituto Acesso Global
+        </span>
+
+        <div className="brand-intro-loader">
+          <div className="brand-intro-loader-progress" />
+        </div>
+      </div>
     </div>
   );
 }

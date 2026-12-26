@@ -36,6 +36,186 @@ function cleanText(value: unknown): string {
   return String(value ?? "").trim();
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+// MODELO APROVADO DO E-MAIL INTIMUS
+function buildShippingEmail(
+  customerName: string,
+  trackingUrl: string,
+) {
+  const safeName = escapeHtml(customerName || "cliente");
+  const safeUrl = escapeHtml(trackingUrl);
+
+  return `
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seu pedido Intimus já pode ser acompanhado!</title>
+</head>
+
+<body style="margin:0;padding:0;background-color:#f3f3f3;font-family:Arial,Helvetica,sans-serif;color:#222222;">
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f3f3f3;padding:40px 16px;">
+    <tr>
+      <td align="center">
+
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border-radius:12px;overflow:hidden;">
+
+          <tr>
+            <td style="padding:36px 36px 12px;text-align:center;">
+              <p style="margin:0;font-size:11px;letter-spacing:3px;font-weight:bold;color:#777777;text-transform:uppercase;">
+                Instituto Acesso Global
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:20px 36px 36px;font-size:15px;line-height:1.8;color:#333333;">
+
+              <p style="margin:0 0 20px;">
+                Olá, ${safeName}!
+              </p>
+
+              <p style="margin:0 0 20px;">
+                Temos uma ótima notícia: seu pedido do livro
+                <strong>Intimus — Dez passos para ter mais intimidade com Deus</strong>
+                já foi enviado!
+              </p>
+
+              <p style="margin:0 0 28px;">
+                Agora você pode acompanhar o andamento da entrega diretamente pelo nosso site.
+              </p>
+
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto 28px;">
+                <tr>
+                  <td align="center" bgcolor="#171717" style="border-radius:8px;">
+                    <a
+                      href="${safeUrl}"
+                      target="_blank"
+                      style="display:inline-block;padding:16px 26px;border-radius:8px;background-color:#171717;color:#ffffff;text-decoration:none;font-size:13px;font-weight:bold;letter-spacing:0.5px;"
+                    >
+                      ACOMPANHAR MEU PEDIDO
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 20px;color:#666666;font-size:13px;">
+                Tenha em mãos os dados utilizados na compra para consultar o status da entrega.
+              </p>
+
+              <p style="margin:0 0 20px;">
+                Agradecemos pela confiança e por escolher o Instituto Acesso Global!
+              </p>
+
+              <p style="margin:0 0 24px;">
+                Que Deus abençoe sua jornada.
+              </p>
+
+              <p style="margin:0;font-weight:bold;color:#222222;">
+                Instituto Acesso Global
+              </p>
+
+            </td>
+          </tr>
+
+          <tr>
+            <td style="padding:18px 30px;background-color:#171717;text-align:center;">
+              <p style="margin:0;font-size:11px;color:#aaaaaa;">
+                Instituto Acesso Global · Intimus
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>
+`;
+}
+
+function buildShippingEmailText(customerName: string) {
+  return `
+Olá, ${customerName || "cliente"}!
+
+Temos uma ótima notícia: seu pedido do livro Intimus — Dez passos para ter mais intimidade com Deus já foi enviado!
+
+Agora você pode acompanhar o andamento da entrega diretamente pelo nosso site.
+
+Acesse o botão "ACOMPANHAR MEU PEDIDO" no e-mail para consultar o status da entrega.
+
+Tenha em mãos os dados utilizados na compra para consultar o status da entrega.
+
+Agradecemos pela confiança e por escolher o Instituto Acesso Global!
+
+Que Deus abençoe sua jornada.
+
+Instituto Acesso Global
+`;
+}
+
+async function sendResendEmail({
+  to,
+  subject,
+  html,
+  text,
+  orderId,
+}: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  orderId: string;
+}) {
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY não configurada.");
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": `shipping-${orderId}`,
+    },
+    body: JSON.stringify({
+      from: "Instituto Acesso Global <pedidos@institutoacessoglobal.com.br>",
+      reply_to: "mpevaniovale@gmail.com",
+      to: [to],
+      subject,
+      html,
+      text,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    console.error("Erro retornado pelo Resend:", result);
+
+    throw new Error(
+      result?.message || "Não foi possível enviar o e-mail pelo Resend.",
+    );
+  }
+
+  return result;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -56,9 +236,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // =====================================================
     // AUTENTICAÇÃO
-    // =====================================================
 
     const authorization = req.headers.get("Authorization");
 
@@ -92,9 +270,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Sessão inválida." }, 401);
     }
 
-    // =====================================================
     // AUTORIZAÇÃO ADMINISTRATIVA
-    // =====================================================
 
     const { data: admin, error: adminError } = await supabase
       .from("admin_users")
@@ -115,9 +291,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Acesso negado." }, 403);
     }
 
-    // =====================================================
     // VALIDAÇÃO DOS DADOS
-    // =====================================================
 
     const body = await req.json();
 
@@ -193,9 +367,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // =====================================================
     // CONSULTA DO PEDIDO
-    // =====================================================
 
     const { data: order, error: orderError } = await supabase
       .from("orders")
@@ -205,7 +377,13 @@ Deno.serve(async (req: Request) => {
         tracking_code,
         tracking_url,
         shipped_at,
-        delivered_at
+        delivered_at,
+        customer_name,
+        customer_email,
+        public_token,
+        shipping_email_eligible,
+        shipping_email_sent_at,
+        shipping_email_sending_at
       `)
       .eq("id", orderId)
       .maybeSingle();
@@ -233,9 +411,10 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // =====================================================
     // ATUALIZAÇÃO DO ENVIO
-    // =====================================================
+
+    const firstPosting =
+      status === "posted" && !order.shipped_at;
 
     const shippingStatus =
       status === "pending"
@@ -256,8 +435,9 @@ Deno.serve(async (req: Request) => {
       updateData.tracking_url = trackingUrl;
     }
 
-    if (status === "posted" && !order.shipped_at) {
+    if (firstPosting) {
       updateData.shipped_at = eventDate.toISOString();
+      updateData.shipping_email_eligible = true;
     }
 
     if (status === "delivered") {
@@ -278,9 +458,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // =====================================================
     // REGISTRO DO HISTÓRICO
-    // =====================================================
 
     const { data: event, error: eventError } = await supabase
       .from("order_tracking_events")
@@ -306,10 +484,160 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // NOTIFICAÇÃO AUTOMÁTICA DE POSTAGEM PELO RESEND
+
+    let emailStatus:
+      | "sent"
+      | "already_sent"
+      | "in_progress"
+      | "not_applicable"
+      | "failed"
+      | "sent_unconfirmed" = "not_applicable";
+
+    const shouldSendEmail =
+      status === "posted" &&
+      (order.shipping_email_eligible === true || firstPosting) &&
+      !order.shipping_email_sent_at;
+
+    if (shouldSendEmail) {
+      const customerEmail = cleanText(order.customer_email);
+      const customerName = cleanText(order.customer_name);
+      const publicToken = cleanText(order.public_token);
+      const finalTrackingCode = trackingCode || order.tracking_code;
+
+      if (!customerEmail || !publicToken || !finalTrackingCode) {
+        console.error(
+          "Dados insuficientes para notificação de postagem:",
+          {
+            orderId,
+            hasEmail: !!customerEmail,
+            hasToken: !!publicToken,
+            hasTrackingCode: !!finalTrackingCode,
+          },
+        );
+
+        emailStatus = "failed";
+      } else {
+        // RESERVA DO ENVIO. TENTATIVAS ABANDONADAS PODEM SER
+        // RECUPERADAS APÓS 15 MINUTOS.
+
+        const claimedAt = new Date().toISOString();
+
+        const staleLimit = new Date(
+          Date.now() - 15 * 60 * 1000,
+        ).toISOString();
+
+        const { data: claim, error: claimError } = await supabase
+          .from("orders")
+          .update({
+            shipping_email_eligible: true,
+            shipping_email_sending_at: claimedAt,
+          })
+          .eq("id", orderId)
+          .eq("shipping_email_eligible", true)
+          .is("shipping_email_sent_at", null)
+          .or(
+            `shipping_email_sending_at.is.null,shipping_email_sending_at.lt.${staleLimit}`,
+          )
+          .select("id")
+          .maybeSingle();
+
+        if (claimError) {
+          console.error("Erro ao reservar envio do e-mail:", claimError);
+          emailStatus = "failed";
+        } else if (!claim) {
+          emailStatus = order.shipping_email_sent_at
+            ? "already_sent"
+            : "in_progress";
+        } else {
+          const trackingPageUrl =
+            "https://www.institutoacessoglobal.com.br/acompanhe-pedido" +
+            `?token=${encodeURIComponent(publicToken)}`;
+
+          try {
+            await sendResendEmail({
+              to: customerEmail,
+              subject: "Seu pedido Intimus já pode ser acompanhado!",
+              html: buildShippingEmail(
+                customerName,
+                trackingPageUrl,
+              ),
+              text: buildShippingEmailText(customerName),
+              orderId,
+            });
+
+            // REGISTRA COMO ENVIADO APENAS APÓS ACEITE DO RESEND.
+
+            const { data: sentUpdate, error: sentUpdateError } =
+              await supabase
+                .from("orders")
+                .update({
+                  shipping_email_sent_at: new Date().toISOString(),
+                  shipping_email_sending_at: null,
+                })
+                .eq("id", orderId)
+                .eq("shipping_email_sending_at", claimedAt)
+                .select("id")
+                .maybeSingle();
+
+            if (sentUpdateError || !sentUpdate) {
+              console.error(
+                "Resend aceitou o e-mail, mas não foi possível confirmar o registro no banco:",
+                sentUpdateError,
+              );
+
+              emailStatus = "sent_unconfirmed";
+            } else {
+              emailStatus = "sent";
+            }
+
+            console.log(
+              "Resultado do envio pelo Resend:",
+              orderId,
+              emailStatus,
+            );
+          } catch (emailError) {
+            console.error(
+              "Falha no e-mail de postagem:",
+              orderId,
+              emailError,
+            );
+
+            // LIBERA A RESERVA PARA PERMITIR NOVA TENTATIVA.
+
+            const { error: releaseError } = await supabase
+              .from("orders")
+              .update({
+                shipping_email_sending_at: null,
+              })
+              .eq("id", orderId)
+              .eq("shipping_email_sending_at", claimedAt);
+
+            if (releaseError) {
+              console.error(
+                "Não foi possível liberar a reserva do e-mail:",
+                releaseError,
+              );
+            }
+
+            emailStatus = "failed";
+          }
+        }
+      }
+    } else if (
+      status === "posted" &&
+      order.shipping_email_sent_at
+    ) {
+      emailStatus = "already_sent";
+    }
+
     return jsonResponse({
       success: true,
       message: "Rastreamento atualizado com sucesso.",
       event,
+      email: {
+        status: emailStatus,
+      },
     });
   } catch (error) {
     console.error("Erro inesperado:", error);

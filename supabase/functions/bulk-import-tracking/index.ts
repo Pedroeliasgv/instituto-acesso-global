@@ -9,7 +9,8 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const TRACKING_URL = "https://rastreamento.correios.com.br/app/index.php";
+const TRACKING_URL =
+  "https://rastreamento.correios.com.br/app/index.php";
 
 type ImportItem = {
   order_id: string;
@@ -61,7 +62,9 @@ Deno.serve(async (req: Request) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const serviceRoleKey = Deno.env.get(
+      "SUPABASE_SERVICE_ROLE_KEY",
+    );
 
     if (!supabaseUrl || !serviceRoleKey) {
       return jsonResponse(
@@ -70,9 +73,7 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // =====================================================
     // AUTENTICAÇÃO
-    // =====================================================
 
     const authorization = req.headers.get("Authorization");
 
@@ -106,9 +107,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Sessão inválida." }, 401);
     }
 
-    // =====================================================
     // AUTORIZAÇÃO ADMINISTRATIVA
-    // =====================================================
 
     const { data: admin, error: adminError } = await supabase
       .from("admin_users")
@@ -117,7 +116,10 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     if (adminError) {
-      console.error("Erro ao verificar administrador:", adminError);
+      console.error(
+        "Erro ao verificar administrador:",
+        adminError,
+      );
 
       return jsonResponse(
         { error: "Não foi possível validar as permissões." },
@@ -129,9 +131,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Acesso negado." }, 403);
     }
 
-    // =====================================================
     // VALIDAÇÃO DO LOTE
-    // =====================================================
 
     const body = await req.json();
 
@@ -217,9 +217,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // =====================================================
     // CONSULTA E VALIDAÇÃO DE TODOS OS PEDIDOS
-    // =====================================================
 
     const { data: orders, error: ordersError } = await supabase
       .from("orders")
@@ -290,15 +288,18 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // =====================================================
     // VERIFICAÇÃO DE CÓDIGOS JÁ UTILIZADOS
-    // =====================================================
 
-    const { data: existingCodes, error: existingCodesError } =
-      await supabase
-        .from("orders")
-        .select("id, tracking_code")
-        .in("tracking_code", items.map((item) => item.tracking_code));
+    const {
+      data: existingCodes,
+      error: existingCodesError,
+    } = await supabase
+      .from("orders")
+      .select("id, tracking_code")
+      .in(
+        "tracking_code",
+        items.map((item) => item.tracking_code),
+      );
 
     if (existingCodesError) {
       console.error(
@@ -323,9 +324,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // =====================================================
-    // GRAVAÇÃO DOS RASTREAMENTOS
-    // =====================================================
+    // PROCESSAMENTO DAS POSTAGENS
+    // A atualização e o histórico ficam centralizados
+    // na função update-order-tracking.
 
     const eventDate = new Date().toISOString();
 
@@ -333,75 +334,78 @@ Deno.serve(async (req: Request) => {
       order_id: string;
       tracking_code: string;
       success: boolean;
+      email_status?: string;
       error?: string;
     }> = [];
 
     for (const item of items) {
-      const { error: updateError } = await supabase
-        .from("orders")
-        .update({
-          tracking_code: item.tracking_code,
-          tracking_url: TRACKING_URL,
-          shipping_status: "shipped",
-          shipped_at: eventDate,
-        })
-        .eq("id", item.order_id)
-        .eq("payment_status", "paid")
-        .eq("shipping_status", "pending")
-        .is("tracking_code", null);
-
-      if (updateError) {
-        console.error(
-          "Erro ao atualizar pedido:",
-          item.order_id,
-          updateError,
+      try {
+        const response = await fetch(
+          `${supabaseUrl}/functions/v1/update-order-tracking`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": authorization,
+              "apikey": serviceRoleKey,
+            },
+            body: JSON.stringify({
+              order_id: item.order_id,
+              tracking_code: item.tracking_code,
+              tracking_url: TRACKING_URL,
+              status: "posted",
+              description:
+                "Objeto postado e aguardando movimentação.",
+              location: "",
+              event_date: eventDate,
+            }),
+          },
         );
+
+        const responseData = await response.json().catch(() => null);
+
+        if (!response.ok || !responseData?.success) {
+          console.error(
+            "Falha ao processar postagem:",
+            item.order_id,
+            response.status,
+            responseData,
+          );
+
+          results.push({
+            ...item,
+            success: false,
+            error:
+              responseData?.error ||
+              "Não foi possível processar a postagem.",
+          });
+
+          continue;
+        }
 
         results.push({
           ...item,
-          success: false,
-          error: "Não foi possível atualizar o pedido.",
+          success: true,
+          email_status: responseData?.email?.status ??
+            "not_applicable",
         });
-
-        continue;
-      }
-
-      const { error: eventError } = await supabase
-        .from("order_tracking_events")
-        .insert({
-          order_id: item.order_id,
-          status: "posted",
-          description: "Objeto postado e aguardando movimentação.",
-          location: null,
-          event_date: eventDate,
-        });
-
-      if (eventError) {
+      } catch (processingError) {
         console.error(
-          "Erro ao registrar histórico:",
+          "Erro ao chamar update-order-tracking:",
           item.order_id,
-          eventError,
+          processingError,
         );
 
         results.push({
           ...item,
           success: false,
           error:
-            "Pedido atualizado, mas houve falha ao registrar o histórico.",
+            "Falha de comunicação ao processar a postagem. Verifique o pedido antes de tentar novamente.",
         });
-
-        continue;
       }
-
-      results.push({
-        ...item,
-        success: true,
-      });
     }
 
-    // =====================================================
     // RESULTADO DA IMPORTAÇÃO
-    // =====================================================
 
     const successCount = results.filter(
       (result) => result.success,
@@ -418,10 +422,16 @@ Deno.serve(async (req: Request) => {
       total: items.length,
       imported: successCount,
       errors: errorCount,
+      emails_sent: results.filter(
+        (result) => result.email_status === "sent",
+      ).length,
       results,
     });
   } catch (error) {
-    console.error("Erro inesperado na importação:", error);
+    console.error(
+      "Erro inesperado na importação:",
+      error,
+    );
 
     return jsonResponse(
       { error: "Não foi possível importar os rastreamentos." },

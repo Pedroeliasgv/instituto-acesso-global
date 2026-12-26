@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { LockKeyhole, Mail, RefreshCw } from "lucide-react";
+import { LockKeyhole, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 import AdminSidebar, {
@@ -417,6 +417,7 @@ export default function Admin() {
 
     if (error) {
       console.error("Erro ao atualizar rastreamento:", error);
+
       throw new Error(
         "Não foi possível atualizar o rastreamento. Verifique sua sessão e tente novamente."
       );
@@ -475,7 +476,6 @@ export default function Admin() {
       );
     }
 
-    // Atualiza a tela mesmo quando houve falhas parciais.
     await loadOrders();
 
     return {
@@ -880,7 +880,6 @@ export default function Admin() {
               </label>
 
               <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-4">
-                <Mail size={16} className="text-white/30" />
                 <input
                   id="admin-email"
                   type="email"
@@ -963,9 +962,12 @@ export default function Admin() {
           </div>
 
           <button
+            type="button"
             onClick={() => refreshAll(true)}
             disabled={refreshing}
-            className="flex items-center gap-2 border border-white/15 px-4 py-3 text-sm hover:bg-white/5 disabled:opacity-50"
+            title="Atualizar dados"
+            aria-label="Atualizar dados do painel"
+            className="flex items-center gap-2 border border-white/10 px-4 py-3 text-sm text-white/70 transition hover:border-white/20 hover:bg-white/[0.04] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               size={16}
@@ -977,7 +979,7 @@ export default function Admin() {
 
         <div className="mx-auto max-w-[1500px] p-5 md:p-8">
           {error && (
-            <div className="mb-6 border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+            <div className="mb-6 border border-red-500/20 bg-red-500/[0.04] p-4 text-sm text-red-300">
               {error}
             </div>
           )}

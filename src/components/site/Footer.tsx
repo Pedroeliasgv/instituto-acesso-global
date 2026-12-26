@@ -1,7 +1,5 @@
 
-import {
-  PackageSearch,
-} from "lucide-react";
+import { PackageSearch } from "lucide-react";
 
 import {
   FaFacebook,
@@ -17,8 +15,12 @@ export function Footer() {
         <div className="flex flex-col justify-between gap-10 border-b border-white/10 pb-10 md:flex-row md:items-end">
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 text-xs">
-                AG
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-1.5">
+                <img
+                  src="/logo-instituto.png"
+                  alt="Logo Instituto Acesso Global"
+                  className="h-full w-full object-contain"
+                />
               </span>
 
               <span className="text-sm font-medium">
