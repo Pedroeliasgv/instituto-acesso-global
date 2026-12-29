@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { LockKeyhole, RefreshCw } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -28,6 +27,28 @@ type AccessState =
   | "login"
   | "error";
 
+type ManualShipmentStatus = "pending" | "shipped" | "delivered";
+
+type ManualShipment = {
+  id: string;
+  recipient_name: string;
+  customer_email: string | null;
+  customer_phone: string | null;
+  customer_cpf: string | null;
+  zip_code: string;
+  street: string;
+  number: string | null;
+  complement: string | null;
+  neighborhood: string | null;
+  city: string;
+  state: string;
+  quantity: number;
+  status: ManualShipmentStatus;
+  tracking_code: string | null;
+  tracking_url: string | null;
+  created_at: string;
+};
+
 type TrackingStatus = "pending" | "posted" | "delivered";
 
 type BulkTrackingItem = {
@@ -48,11 +69,14 @@ type BulkTrackingResponse = {
   results: BulkTrackingResult[];
 };
 
+const MANUAL_ORDER_PREFIX = "manual:";
+
 export default function Admin() {
   const [activeSection, setActiveSection] =
     useState<AdminSection>("dashboard");
 
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [manualShipments, setManualShipments] = useState<ManualShipment[]>([]);
   const [inventory, setInventory] = useState<InventoryData | null>(null);
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
 
@@ -190,7 +214,7 @@ export default function Admin() {
     }
   }
 
-  // CARREGA TODOS OS PEDIDOS
+  // CARREGA PEDIDOS NORMAIS
   const loadOrders = useCallback(async () => {
     const { data, error } = await supabase
       .from("orders")
@@ -236,13 +260,126 @@ export default function Admin() {
     console.log("TOTAL RECEBIDO:", receivedOrders.length);
     console.log(
       "PEDIDOS PAGOS RECEBIDOS:",
-      receivedOrders.filter(
-        (order) => order.payment_status === "paid"
-      ).length
+      receivedOrders.filter((order) => order.payment_status === "paid").length
     );
 
     setOrders(receivedOrders);
   }, []);
+
+  // CARREGA ENVIOS MANUAIS
+  const loadManualShipments = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("manual_shipments")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("ERRO AO BUSCAR ENVIOS MANUAIS:", error);
+      throw error;
+    }
+
+    setManualShipments((data ?? []) as ManualShipment[]);
+  }, []);
+
+  // CONVERTE ENVIOS MANUAIS PARA O FORMATO DA LISTA DE PEDIDOS
+  const manualOrders: AdminOrder[] = manualShipments.map((shipment) => ({
+    id: `${MANUAL_ORDER_PREFIX}${shipment.id}`,
+    source: "manual",
+    customer_name: shipment.recipient_name,
+    customer_email: shipment.customer_email ?? "",
+    customer_phone: shipment.customer_phone,
+    customer_cpf: shipment.customer_cpf,
+    zip_code: shipment.zip_code,
+    street: shipment.street,
+    number: shipment.number,
+    complement: shipment.complement,
+    neighborhood: shipment.neighborhood,
+    city: shipment.city,
+    state: shipment.state,
+    quantity: shipment.quantity,
+    unit_price: 0,
+    shipping_price: 0,
+    total: 0,
+    payment_status: "manual",
+    payment_method: "Envio manual",
+    shipping_service_id: null,
+    shipping_service_name: "Envio manual",
+    shipping_status: shipment.status,
+    tracking_code: shipment.tracking_code ?? null,
+    tracking_url: shipment.tracking_url ?? null,
+    shipped_at: null,
+    delivered_at: null,
+    asaas_payment_id: null,
+    created_at: shipment.created_at,
+  }));
+
+  // A LISTA COMBINADA É USADA SOMENTE NA ABA PEDIDOS
+  const ordersForList = [...orders, ...manualOrders];
+
+  // ATUALIZA STATUS E RASTREAMENTO DE ENVIO MANUAL
+  async function updateManualShipment(
+    id: string,
+    status: ManualShipmentStatus,
+    trackingCode: string,
+    trackingUrl: string
+  ) {
+    const allowedStatuses: ManualShipmentStatus[] = [
+      "pending",
+      "shipped",
+      "delivered",
+    ];
+
+    if (!allowedStatuses.includes(status)) {
+      throw new Error("Status de envio inválido.");
+    }
+
+    const code = trackingCode.trim();
+    const url = trackingUrl.trim();
+
+    if ((status === "shipped" || status === "delivered") && !code) {
+      throw new Error(
+        "Informe o código de rastreamento antes de marcar como enviado ou entregue."
+      );
+    }
+
+    if (url) {
+      try {
+        const parsedUrl = new URL(url);
+
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+          throw new Error();
+        }
+      } catch {
+        throw new Error("Informe um link de rastreamento válido.");
+      }
+    }
+
+    const { data, error } = await supabase
+      .from("manual_shipments")
+      .update({
+        status,
+        tracking_code: code || null,
+        tracking_url: url || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .select("id");
+
+    if (error) {
+      console.error("ERRO AO ATUALIZAR ENVIO MANUAL:", error);
+      throw new Error(
+        "Não foi possível salvar as informações do envio manual."
+      );
+    }
+
+    if (!data || data.length !== 1) {
+      throw new Error(
+        "O envio não foi atualizado. Atualize a lista e tente novamente."
+      );
+    }
+
+    await loadManualShipments();
+  }
 
   // ESTOQUE
   const loadInventory = useCallback(async () => {
@@ -264,9 +401,7 @@ export default function Admin() {
     if (movementResult.error) throw movementResult.error;
 
     setInventory(stockResult.data as InventoryData | null);
-    setMovements(
-      (movementResult.data ?? []) as InventoryMovement[]
-    );
+    setMovements((movementResult.data ?? []) as InventoryMovement[]);
   }, []);
 
   // ATUALIZAÇÃO GERAL
@@ -281,7 +416,11 @@ export default function Admin() {
       setError("");
 
       try {
-        await Promise.all([loadOrders(), loadInventory()]);
+        await Promise.all([
+          loadOrders(),
+          loadInventory(),
+          loadManualShipments(),
+        ]);
       } catch (err) {
         console.error("ERRO AO ATUALIZAR PAINEL:", err);
         setError("Não foi possível atualizar os dados do painel.");
@@ -291,7 +430,7 @@ export default function Admin() {
         setRefreshing(false);
       }
     },
-    [loadOrders, loadInventory]
+    [loadOrders, loadInventory, loadManualShipments]
   );
 
   useEffect(() => {
@@ -321,6 +460,7 @@ export default function Admin() {
     await supabase.auth.signOut();
 
     setOrders([]);
+    setManualShipments([]);
     setInventory(null);
     setMovements([]);
     setActiveSection("dashboard");
@@ -347,8 +487,26 @@ export default function Admin() {
     await loadInventory();
   }
 
-  // RASTREAMENTO INDIVIDUAL
+  // RASTREAMENTO / STATUS INDIVIDUAL
   async function saveShipping(order: AdminOrder) {
+    // Envios manuais salvam diretamente na tabela manual_shipments.
+    if (order.source === "manual") {
+      const manualId = order.id.replace(MANUAL_ORDER_PREFIX, "");
+
+      if (!manualId || manualId === order.id) {
+        throw new Error("Identificação do envio manual inválida.");
+      }
+
+      await updateManualShipment(
+        manualId,
+        order.shipping_status as ManualShipmentStatus,
+        order.tracking_code ?? "",
+        order.tracking_url ?? ""
+      );
+
+      return;
+    }
+
     const trackingCode = order.tracking_code?.trim() || "";
     const trackingUrl = order.tracking_url?.trim() || "";
     const currentStatus = order.shipping_status || "pending";
@@ -447,9 +605,7 @@ export default function Admin() {
     const { data, error } = await supabase.functions.invoke(
       "bulk-import-tracking",
       {
-        body: {
-          items,
-        },
+        body: { items },
       }
     );
 
@@ -461,9 +617,7 @@ export default function Admin() {
       );
     }
 
-    if (data?.error) {
-      throw new Error(data.error);
-    }
+    if (data?.error) throw new Error(data.error);
 
     if (
       !data ||
@@ -485,8 +639,12 @@ export default function Admin() {
     };
   }
 
-  // MARCA PEDIDO COMO PAGO
+  // MARCA PEDIDO NORMAL COMO PAGO
   async function markOrderAsPaid(orderId: string) {
+    if (orderId.startsWith(MANUAL_ORDER_PREFIX)) {
+      throw new Error("Envios manuais não possuem pagamento.");
+    }
+
     const order = orders.find((item) => item.id === orderId);
 
     if (!order) {
@@ -515,131 +673,178 @@ export default function Admin() {
     await loadOrders();
   }
 
-  // ATUALIZAÇÃO EM LOTE DO RASTREAMENTO
+  // ATUALIZAÇÃO EM LOTE: SEPARA PEDIDOS NORMAIS E ENVIOS MANUAIS
   async function saveBulkShipping(ids: string[], status: string) {
-    const allowedStatuses = ["pending", "shipped", "delivered"];
+    const allowedStatuses: ManualShipmentStatus[] = [
+      "pending",
+      "shipped",
+      "delivered",
+    ];
 
-    if (!allowedStatuses.includes(status)) {
+    if (!allowedStatuses.includes(status as ManualShipmentStatus)) {
       throw new Error("Status de envio inválido.");
     }
 
     const uniqueIds = [...new Set(ids)];
 
     if (uniqueIds.length === 0) {
-      throw new Error("Nenhum pedido selecionado.");
+      throw new Error("Nenhum registro selecionado.");
     }
 
-    const selectedOrders = orders.filter((order) =>
-      uniqueIds.includes(order.id)
+    const manualIds = uniqueIds
+      .filter((id) => id.startsWith(MANUAL_ORDER_PREFIX))
+      .map((id) => id.slice(MANUAL_ORDER_PREFIX.length));
+
+    const normalIds = uniqueIds.filter(
+      (id) => !id.startsWith(MANUAL_ORDER_PREFIX)
     );
 
-    if (selectedOrders.length !== uniqueIds.length) {
-      throw new Error(
-        "Não foi possível localizar todos os pedidos. Atualize a lista."
-      );
-    }
-
-    const unpaidOrders = selectedOrders.filter(
-      (order) => order.payment_status !== "paid"
-    );
-
-    if (unpaidOrders.length > 0) {
-      throw new Error(
-        `Operação bloqueada: ${unpaidOrders.length} pedido(s) selecionado(s) ainda não foram pagos.`
-      );
-    }
-
-    if (status === "pending") {
-      const alreadyPosted = selectedOrders.some(
-        (order) => order.shipping_status !== "pending"
-      );
-
-      if (alreadyPosted) {
-        throw new Error(
-          "Não é possível voltar pedidos já postados ou entregues para aguardando postagem pela atualização em lote."
-        );
-      }
-    }
-
-    if (status !== "pending") {
-      const withoutTracking = selectedOrders.filter(
-        (order) => !order.tracking_code?.trim()
-      );
-
-      if (withoutTracking.length > 0) {
-        throw new Error(
-          `${withoutTracking.length} pedido(s) não possuem código de rastreamento. Informe o código individualmente antes de atualizar em lote.`
-        );
-      }
-    }
-
-    const eventStatus: TrackingStatus =
-      status === "pending"
-        ? "pending"
-        : status === "shipped"
-          ? "posted"
-          : "delivered";
-
-    const description =
-      status === "pending"
-        ? "Pedido aguardando postagem."
-        : status === "shipped"
-          ? "Objeto postado e aguardando movimentação."
-          : "Objeto entregue ao destinatário.";
-
-    for (const order of selectedOrders) {
-      const now = new Date().toISOString();
-
-      const eventDate =
-        status === "shipped"
-          ? order.shipped_at || now
-          : status === "delivered"
-            ? order.delivered_at || now
-            : now;
-
-      const { data, error } = await supabase.functions.invoke(
-        "update-order-tracking",
-        {
-          body: {
-            order_id: order.id,
-            tracking_code: order.tracking_code?.trim() || "",
-            tracking_url: order.tracking_url?.trim() || "",
-            status: eventStatus,
-            description,
-            location: "",
-            event_date: eventDate,
-          },
-        }
-      );
+    // Atualiza os envios manuais diretamente na tabela própria.
+    if (manualIds.length > 0) {
+      const { data, error } = await supabase
+        .from("manual_shipments")
+        .update({
+          status,
+          updated_at: new Date().toISOString(),
+        })
+        .in("id", manualIds)
+        .select("id");
 
       if (error) {
-        console.error(`Erro ao atualizar pedido ${order.id}:`, error);
-        await loadOrders();
-
-        throw new Error(
-          "Falha ao atualizar um dos pedidos. A lista foi atualizada; confira quais foram processados antes de tentar novamente."
-        );
+        console.error("Erro ao atualizar envios manuais em lote:", error);
+        throw new Error("Não foi possível atualizar os envios manuais.");
       }
 
-      if (data?.error || !data?.success) {
-        await loadOrders();
-
+      if (!data || data.length !== manualIds.length) {
+        await loadManualShipments();
         throw new Error(
-          data?.error ||
-            "Falha ao registrar uma das movimentações. Confira os pedidos atualizados."
+          "Nem todos os envios manuais foram atualizados. Confira a lista antes de tentar novamente."
         );
       }
     }
 
-    await loadOrders();
+    // Mantém as validações e o fluxo atual dos pedidos normais.
+    if (normalIds.length > 0) {
+      const selectedOrders = orders.filter((order) =>
+        normalIds.includes(order.id)
+      );
+
+      if (selectedOrders.length !== normalIds.length) {
+        await loadManualShipments();
+        throw new Error(
+          "Não foi possível localizar todos os pedidos. Atualize a lista."
+        );
+      }
+
+      const unpaidOrders = selectedOrders.filter(
+        (order) => order.payment_status !== "paid"
+      );
+
+      if (unpaidOrders.length > 0) {
+        await loadManualShipments();
+        throw new Error(
+          `Operação bloqueada: ${unpaidOrders.length} pedido(s) selecionado(s) ainda não foram pagos.`
+        );
+      }
+
+      if (status === "pending") {
+        const alreadyPosted = selectedOrders.some(
+          (order) => order.shipping_status !== "pending"
+        );
+
+        if (alreadyPosted) {
+          await loadManualShipments();
+          throw new Error(
+            "Não é possível voltar pedidos já postados ou entregues para aguardando postagem pela atualização em lote."
+          );
+        }
+      }
+
+      if (status !== "pending") {
+        const withoutTracking = selectedOrders.filter(
+          (order) => !order.tracking_code?.trim()
+        );
+
+        if (withoutTracking.length > 0) {
+          await loadManualShipments();
+          throw new Error(
+            `${withoutTracking.length} pedido(s) não possuem código de rastreamento. Informe o código individualmente antes de atualizar em lote.`
+          );
+        }
+      }
+
+      const eventStatus: TrackingStatus =
+        status === "pending"
+          ? "pending"
+          : status === "shipped"
+            ? "posted"
+            : "delivered";
+
+      const description =
+        status === "pending"
+          ? "Pedido aguardando postagem."
+          : status === "shipped"
+            ? "Objeto postado e aguardando movimentação."
+            : "Objeto entregue ao destinatário.";
+
+      for (const order of selectedOrders) {
+        const now = new Date().toISOString();
+
+        const eventDate =
+          status === "shipped"
+            ? order.shipped_at || now
+            : status === "delivered"
+              ? order.delivered_at || now
+              : now;
+
+        const { data, error } = await supabase.functions.invoke(
+          "update-order-tracking",
+          {
+            body: {
+              order_id: order.id,
+              tracking_code: order.tracking_code?.trim() || "",
+              tracking_url: order.tracking_url?.trim() || "",
+              status: eventStatus,
+              description,
+              location: "",
+              event_date: eventDate,
+            },
+          }
+        );
+
+        if (error) {
+          console.error(`Erro ao atualizar pedido ${order.id}:`, error);
+          await Promise.all([loadOrders(), loadManualShipments()]);
+
+          throw new Error(
+            "Falha ao atualizar um dos pedidos. A lista foi atualizada; confira quais foram processados antes de tentar novamente."
+          );
+        }
+
+        if (data?.error || !data?.success) {
+          await Promise.all([loadOrders(), loadManualShipments()]);
+
+          throw new Error(
+            data?.error ||
+              "Falha ao registrar uma das movimentações. Confira os pedidos atualizados."
+          );
+        }
+      }
+    }
+
+    await Promise.all([loadOrders(), loadManualShipments()]);
   }
 
-  // EXCLUSÃO DE PEDIDOS PENDENTES
+  // EXCLUSÃO DE PEDIDOS PENDENTES — SOMENTE PEDIDOS NORMAIS
   async function deletePendingOrders(ids: string[]) {
     const uniqueIds = [...new Set(ids)];
 
     if (uniqueIds.length === 0) {
       throw new Error("Nenhum pedido selecionado.");
+    }
+
+    if (uniqueIds.some((id) => id.startsWith(MANUAL_ORDER_PREFIX))) {
+      throw new Error("Envios manuais não podem ser excluídos por esta ação.");
     }
 
     const selectedOrders = orders.filter((order) =>
@@ -653,9 +858,7 @@ export default function Admin() {
     }
 
     if (
-      selectedOrders.some(
-        (order) => order.payment_status !== "pending"
-      )
+      selectedOrders.some((order) => order.payment_status !== "pending")
     ) {
       throw new Error(
         "Exclusão bloqueada: somente pedidos pendentes podem ser excluídos."
@@ -664,9 +867,7 @@ export default function Admin() {
 
     const { data, error } = await supabase.rpc(
       "admin_delete_pending_orders",
-      {
-        p_order_ids: uniqueIds,
-      }
+      { p_order_ids: uniqueIds }
     );
 
     if (error) throw error;
@@ -733,10 +934,10 @@ export default function Admin() {
       order.city,
       order.state,
       order.quantity,
-      money(order.unit_price),
-      money(order.shipping_price),
-      money(order.total),
-      order.payment_status,
+      order.source === "manual" ? "Não se aplica" : money(order.unit_price),
+      order.source === "manual" ? "Não se aplica" : money(order.shipping_price),
+      order.source === "manual" ? "Não se aplica" : money(order.total),
+      order.source === "manual" ? "Envio manual" : order.payment_status,
       order.payment_method,
       order.shipping_status,
       order.shipping_service_name,
@@ -747,9 +948,7 @@ export default function Admin() {
     const escapeCsv = (value: unknown) => {
       let text = String(value ?? "");
 
-      if (/^[=+\-@]/.test(text)) {
-        text = `'${text}`;
-      }
+      if (/^[=+\-@]/.test(text)) text = `'${text}`;
 
       return `"${text.replace(/"/g, '""')}"`;
     };
@@ -778,6 +977,7 @@ export default function Admin() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // INDICADORES FINANCEIROS CONTINUAM USANDO SOMENTE ORDERS
   const paidOrders = orders.filter(
     (order) => order.payment_status === "paid"
   );
@@ -792,10 +992,7 @@ export default function Admin() {
   );
 
   // CARREGAMENTO
-  if (
-    accessState === "loading" ||
-    accessState === "checking"
-  ) {
+  if (accessState === "loading" || accessState === "checking") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0b0b0b] text-white">
         <div className="text-center">
@@ -1007,7 +1204,7 @@ export default function Admin() {
 
               {activeSection === "orders" && (
                 <AdminOrders
-                  orders={orders}
+                  orders={ordersForList}
                   onSaveShipping={saveShipping}
                   onMarkAsPaid={markOrderAsPaid}
                   onBulkSaveShipping={saveBulkShipping}

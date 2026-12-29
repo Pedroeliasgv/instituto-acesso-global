@@ -1,10 +1,11 @@
 
-const META_PIXEL_ID = "1782496056162167";
+const META_PIXEL_ID = "1958856898605934";
 const ADSENSE_CLIENT_ID = "ca-pub-7863941287685630";
 
 const CONSENT_STORAGE_KEY = "iag_cookie_consent";
 
-export const MARKETING_CONSENT_EVENT = "iag:marketing-consent-granted";
+export const MARKETING_CONSENT_EVENT =
+  "iag:marketing-consent-granted";
 
 export type ConsentChoice = "accepted" | "rejected";
 
@@ -22,6 +23,7 @@ type PixelWindow = Window & {
 };
 
 let pixelInitialized = false;
+let adsenseInitialized = false;
 
 export function getCookieConsent(): ConsentChoice | null {
   try {
@@ -37,15 +39,23 @@ export function getCookieConsent(): ConsentChoice | null {
   return null;
 }
 
-export function saveCookieConsent(choice: ConsentChoice) {
+export function saveCookieConsent(choice: ConsentChoice): void {
   try {
     localStorage.setItem(CONSENT_STORAGE_KEY, choice);
   } catch {
     // Não persiste a preferência.
   }
+
+  if (choice === "accepted") {
+    window.dispatchEvent(
+      new CustomEvent(MARKETING_CONSENT_EVENT),
+    );
+  } else {
+    revokeMetaConsent();
+  }
 }
 
-function initializeMetaPixel() {
+function initializeMetaPixel(): void {
   const pixelWindow = window as PixelWindow;
 
   if (!pixelWindow.fbq) {
@@ -74,13 +84,15 @@ function initializeMetaPixel() {
     const script = document.createElement("script");
 
     script.async = true;
-    script.src = "https://connect.facebook.net/en_US/fbevents.js";
+    script.src =
+      "https://connect.facebook.net/en_US/fbevents.js";
     script.dataset.metaPixel = "true";
 
     document.head.appendChild(script);
   }
 
   if (!pixelInitialized) {
+    pixelWindow.fbq("consent", "revoke");
     pixelWindow.fbq("init", META_PIXEL_ID);
     pixelWindow.fbq("consent", "grant");
 
@@ -109,26 +121,33 @@ export function trackMetaEvent(
   return true;
 }
 
-export function loadAdsense() {
+export function loadAdsense(): void {
   if (getCookieConsent() !== "accepted") {
     return;
   }
 
+  if (adsenseInitialized) {
+    return;
+  }
+
   if (document.querySelector('script[data-adsense="true"]')) {
+    adsenseInitialized = true;
     return;
   }
 
   const script = document.createElement("script");
 
   script.async = true;
-  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}`;
+  script.src =
+    `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}`;
   script.crossOrigin = "anonymous";
   script.dataset.adsense = "true";
 
   document.head.appendChild(script);
+  adsenseInitialized = true;
 }
 
-export function revokeMetaConsent() {
+export function revokeMetaConsent(): void {
   const pixelWindow = window as PixelWindow;
 
   if (pixelWindow.fbq) {

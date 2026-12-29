@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -15,6 +14,7 @@ import {
 
 export type AdminOrder = {
   id: string;
+  source?: "manual";
   customer_name: string;
   customer_email: string;
   customer_phone: string | null;
@@ -137,6 +137,9 @@ export default function AdminOrders({
   const date = (value: string) =>
     new Date(value).toLocaleString("pt-BR");
 
+  const isManual = (order: AdminOrder) =>
+    order.source === "manual";
+
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
 
@@ -159,9 +162,10 @@ export default function AdminOrders({
     const paymentOrder: Record<string, number> = {
       paid: 1,
       pending: 2,
-      failed: 3,
-      refunded: 4,
-      disputed: 5,
+      manual: 3,
+      failed: 4,
+      refunded: 5,
+      disputed: 6,
     };
 
     const shippingOrder: Record<string, number> = {
@@ -259,7 +263,9 @@ export default function AdminOrders({
   const selectedOnlyPending =
     selectedOrders.length > 0 &&
     selectedOrders.every(
-      (order) => order.payment_status === "pending"
+      (order) =>
+        !isManual(order) &&
+        order.payment_status === "pending"
     );
 
   function toggleOrder(id: string) {
@@ -306,6 +312,7 @@ export default function AdminOrders({
     const labels: Record<string, string> = {
       paid: "Pago",
       pending: "Pendente",
+      manual: "Envio manual",
       failed: "Falhou",
       refunded: "Reembolsado",
       disputed: "Em contestação",
@@ -333,7 +340,12 @@ export default function AdminOrders({
 
     try {
       await onSaveShipping(selected);
-      setMessage("Informações de envio salvas.");
+
+      setMessage(
+        isManual(selected)
+          ? "Código, link e status do envio manual salvos com sucesso."
+          : "Informações de envio salvas."
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -346,7 +358,13 @@ export default function AdminOrders({
   }
 
   async function markSelectedAsPaid() {
-    if (!selected || selected.payment_status !== "pending") return;
+    if (
+      !selected ||
+      isManual(selected) ||
+      selected.payment_status !== "pending"
+    ) {
+      return;
+    }
 
     const confirmed = window.confirm(
       "Confirma que o pagamento deste pedido foi realmente recebido?\n\nUse esta ação somente depois de conferir o recebimento no banco ou no Asaas. Ela altera o status no painel, mas não liquida nem confirma a cobrança no Asaas."
@@ -383,7 +401,7 @@ export default function AdminOrders({
     if (ids.length === 0) return;
 
     const confirmed = window.confirm(
-      `Alterar o status de envio de ${ids.length} pedido(s)?`
+      `Alterar o status de envio de ${ids.length} registro(s)?`
     );
 
     if (!confirmed) return;
@@ -396,12 +414,12 @@ export default function AdminOrders({
       await onBulkSaveShipping(ids, bulkStatus);
 
       setSelectedIds(new Set());
-      setMessage("Pedidos atualizados com sucesso.");
+      setMessage("Registros atualizados com sucesso.");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Não foi possível atualizar os pedidos."
+          : "Não foi possível atualizar os registros."
       );
     } finally {
       setBulkSaving(false);
@@ -414,12 +432,14 @@ export default function AdminOrders({
     if (ids.length === 0) return;
 
     const nonPending = selectedOrders.filter(
-      (order) => order.payment_status !== "pending"
+      (order) =>
+        isManual(order) ||
+        order.payment_status !== "pending"
     );
 
     if (nonPending.length > 0) {
       setError(
-        "Selecione somente pedidos pendentes para realizar a exclusão."
+        "Selecione somente pedidos normais pendentes para realizar a exclusão."
       );
       return;
     }
@@ -575,7 +595,9 @@ export default function AdminOrders({
             <td>${escapeHtml(order.customer_cpf || "-")}</td>
             <td>${escapeHtml(address || "-")}</td>
             <td>${escapeHtml(order.quantity)}</td>
-            <td>${escapeHtml(money(order.total))}</td>
+            <td>${escapeHtml(
+              isManual(order) ? "Não se aplica" : money(order.total)
+            )}</td>
             <td>${escapeHtml(paymentLabel(order.payment_status))}</td>
             <td>${escapeHtml(shippingLabel(order.shipping_status))}</td>
             <td>${escapeHtml(order.tracking_code || "-")}</td>
@@ -585,10 +607,13 @@ export default function AdminOrders({
       })
       .join("");
 
-    const total = exportFiltered.reduce(
-      (sum, order) => sum + order.total,
-      0
-    );
+    // Envios manuais não entram no valor financeiro do relatório.
+    const total = exportFiltered
+      .filter((order) => !isManual(order))
+      .reduce((sum, order) => sum + order.total, 0);
+
+    const manualCount = exportFiltered.filter(isManual).length;
+    const orderCount = exportFiltered.length - manualCount;
 
     const printWindow = window.open("", "_blank");
 
@@ -652,12 +677,16 @@ export default function AdminOrders({
 
         <div class="summary">
           <div>
-            <strong>${exportFiltered.length}</strong>
+            <strong>${orderCount}</strong>
             Pedidos
           </div>
           <div>
+            <strong>${manualCount}</strong>
+            Envios manuais
+          </div>
+          <div>
             <strong>${escapeHtml(money(total))}</strong>
-            Valor total
+            Valor dos pedidos
           </div>
         </div>
 
@@ -715,6 +744,8 @@ export default function AdminOrders({
     const update = (values: Partial<AdminOrder>) =>
       setSelected({ ...selected, ...values });
 
+    const manual = isManual(selected);
+
     return (
       <div className="space-y-7">
         <button
@@ -734,13 +765,15 @@ export default function AdminOrders({
             {selected.customer_name}
           </h2>
           <p className="text-xs text-white/40 mt-2 break-all">
-            Pedido #{selected.id}
+            {manual
+              ? `Envio manual #${selected.id.replace(/^manual:/, "")}`
+              : `Pedido #${selected.id}`}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
-            <h3 className="text-lg font-medium mb-4">Comprador</h3>
+            <h3 className="text-lg font-medium mb-4">Destinatário</h3>
             <Info label="Nome" value={selected.customer_name} />
             <Info label="E-mail" value={selected.customer_email} />
             <Info label="Telefone" value={selected.customer_phone} />
@@ -760,30 +793,57 @@ export default function AdminOrders({
 
           <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6">
             <h3 className="text-lg font-medium mb-4">
-              Resumo do pedido
+              {manual ? "Resumo do envio manual" : "Resumo do pedido"}
             </h3>
+
             <Info label="Produto" value="Livro Intimus" />
             <Info label="Quantidade" value={selected.quantity} />
-            <Info label="Valor unitário" value={money(selected.unit_price)} />
-            <Info label="Frete" value={money(selected.shipping_price)} />
-            <Info label="Total" value={money(selected.total)} />
-            <Info label="Pagamento" value={paymentLabel(selected.payment_status)} />
-            <Info label="Método" value={selected.payment_method} />
-            <Info label="Data" value={date(selected.created_at)} />
-            <Info label="Cobrança Asaas" value={selected.asaas_payment_id} />
 
-            {selected.payment_status === "pending" && (
+            {manual ? (
+              <>
+                <Info label="Tipo de registro" value="Envio manual" />
+                <Info label="Pagamento" value="Não se aplica" />
+                <Info label="Valor" value="Não se aplica" />
+              </>
+            ) : (
+              <>
+                <Info
+                  label="Valor unitário"
+                  value={money(selected.unit_price)}
+                />
+                <Info
+                  label="Frete"
+                  value={money(selected.shipping_price)}
+                />
+                <Info label="Total" value={money(selected.total)} />
+                <Info
+                  label="Pagamento"
+                  value={paymentLabel(selected.payment_status)}
+                />
+                <Info label="Método" value={selected.payment_method} />
+                <Info
+                  label="Cobrança Asaas"
+                  value={selected.asaas_payment_id}
+                />
+              </>
+            )}
+
+            <Info label="Data" value={date(selected.created_at)} />
+
+            {!manual && selected.payment_status === "pending" && (
               <button
                 type="button"
                 onClick={markSelectedAsPaid}
                 disabled={markingAsPaid}
                 className="mt-5 w-full rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-black transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {markingAsPaid ? "Atualizando pagamento..." : "Marcar como pago"}
+                {markingAsPaid
+                  ? "Atualizando pagamento..."
+                  : "Marcar como pago"}
               </button>
             )}
 
-            {selected.payment_status === "paid" && (
+            {!manual && selected.payment_status === "paid" && (
               <p className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-sm text-emerald-300">
                 Pagamento marcado como pago.
               </p>
@@ -825,7 +885,7 @@ export default function AdminOrders({
               onChange={(e) =>
                 update({ tracking_code: e.target.value })
               }
-              placeholder="Código de rastreamento"
+              placeholder="Ex.: AA123456789BR"
               className={inputClass}
             />
 
@@ -834,6 +894,7 @@ export default function AdminOrders({
             </label>
 
             <input
+              type="url"
               value={selected.tracking_url || ""}
               onChange={(e) =>
                 update({ tracking_url: e.target.value })
@@ -841,6 +902,15 @@ export default function AdminOrders({
               placeholder="https://..."
               className={inputClass}
             />
+
+            {manual && (
+              <p className="mt-4 text-xs leading-relaxed text-white/40">
+                Este é um envio manual. O código, o link e o status serão
+                salvos diretamente no cadastro do envio, sem gerar
+                movimentação de pedido ou alterar os dados financeiros.
+                Você pode cadastrar o rastreamento antes de marcar como enviado.
+              </p>
+            )}
 
             {message && (
               <p className="text-sm text-green-400 mt-4">{message}</p>
@@ -907,6 +977,7 @@ export default function AdminOrders({
           <option value="all">Todos os pagamentos</option>
           <option value="paid">Pago</option>
           <option value="pending">Pendente</option>
+          <option value="manual">Envio manual</option>
           <option value="failed">Falhou</option>
           <option value="refunded">Reembolsado</option>
           <option value="disputed">Em contestação</option>
@@ -953,13 +1024,13 @@ export default function AdminOrders({
           <span className="text-white/80 font-medium">
             {filtered.length}
           </span>{" "}
-          pedidos encontrados
+          registros encontrados
         </p>
 
         <p className="text-xs text-white/35">
           {selectedIds.size > 0
             ? `${selectedIds.size} selecionado(s)`
-            : "Selecione pedidos para ações em lote"}
+            : "Selecione registros para ações em lote"}
         </p>
       </div>
 
@@ -967,7 +1038,7 @@ export default function AdminOrders({
         <div className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5">
           <div>
             <p className="text-sm font-medium">
-              {selectedIds.size} pedido(s) selecionado(s)
+              {selectedIds.size} registro(s) selecionado(s)
             </p>
             <p className="text-xs text-white/40 mt-1">
               Atualize o envio, exporte ou exclua pedidos pendentes.
@@ -1032,8 +1103,9 @@ export default function AdminOrders({
 
           {!selectedOnlyPending && (
             <p className="text-xs text-yellow-400/75">
-              A exclusão só fica disponível quando todos os pedidos
-              selecionados estão pendentes.
+              A exclusão só fica disponível quando todos os registros
+              selecionados são pedidos normais pendentes. Envios manuais
+              não podem ser excluídos por esta ação.
             </p>
           )}
         </div>
@@ -1061,7 +1133,7 @@ export default function AdminOrders({
                     type="checkbox"
                     checked={allPageSelected}
                     onChange={toggleAllFiltered}
-                    aria-label="Selecionar todos os pedidos desta página"
+                    aria-label="Selecionar todos os registros desta página"
                     className="h-4 w-4 cursor-pointer accent-white"
                   />
                 </th>
@@ -1075,68 +1147,78 @@ export default function AdminOrders({
             </thead>
 
             <tbody>
-              {paginated.map((order) => (
-                <tr
-                  key={order.id}
-                  onClick={() => setSelected(order)}
-                  className="border-t border-white/[0.055] hover:bg-white/[0.035] transition-colors cursor-pointer"
-                >
-                  <td
-                    className="p-4"
-                    onClick={(event) => event.stopPropagation()}
+              {paginated.map((order) => {
+                const manual = isManual(order);
+
+                return (
+                  <tr
+                    key={order.id}
+                    onClick={() => {
+                      setSelected(order);
+                      setMessage("");
+                      setError("");
+                    }}
+                    className="border-t border-white/[0.055] hover:bg-white/[0.035] transition-colors cursor-pointer"
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(order.id)}
-                      onChange={() => toggleOrder(order.id)}
-                      aria-label={`Selecionar pedido de ${order.customer_name}`}
-                      className="h-4 w-4 cursor-pointer accent-white"
-                    />
-                  </td>
+                    <td
+                      className="p-4"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(order.id)}
+                        onChange={() => toggleOrder(order.id)}
+                        aria-label={`Selecionar registro de ${order.customer_name}`}
+                        className="h-4 w-4 cursor-pointer accent-white"
+                      />
+                    </td>
 
-                  <td className="p-4">
-                    <p className="text-white/90 font-medium">
-                      {order.customer_name}
-                    </p>
-                    <p className="text-xs text-white/40 mt-1">
-                      {order.customer_email}
-                    </p>
-                  </td>
+                    <td className="p-4">
+                      <p className="text-white/90 font-medium">
+                        {order.customer_name}
+                      </p>
+                      <p className="text-xs text-white/40 mt-1">
+                        {manual
+                          ? "Envio manual"
+                          : order.customer_email}
+                      </p>
+                    </td>
 
-                  <td className="p-4 text-white/50 whitespace-nowrap">
-                    {date(order.created_at)}
-                  </td>
+                    <td className="p-4 text-white/50 whitespace-nowrap">
+                      {date(order.created_at)}
+                    </td>
 
-                  <td className="p-4 text-white/70">
-                    {order.quantity}
-                  </td>
+                    <td className="p-4 text-white/70">
+                      {order.quantity}
+                    </td>
 
-                  <td className="p-4 text-white/90 font-medium whitespace-nowrap">
-                    {money(order.total)}
-                  </td>
+                    <td className="p-4 text-white/90 font-medium whitespace-nowrap">
+                      {manual ? "—" : money(order.total)}
+                    </td>
 
-                  <td className="p-4">
-                    <StatusLabel
-                      label={paymentLabel(order.payment_status)}
-                      status={order.payment_status}
-                    />
-                  </td>
+                    <td className="p-4">
+                      <StatusLabel
+                        label={paymentLabel(order.payment_status)}
+                        status={order.payment_status}
+                      />
+                    </td>
 
-                  <td className="p-4">
-                    <StatusLabel
-                      label={shippingLabel(order.shipping_status)}
-                      status={order.shipping_status}
-                    />
-                  </td>
-                </tr>
-              ))}
+                    <td className="p-4">
+                      <StatusLabel
+                        label={shippingLabel(order.shipping_status)}
+                        status={order.shipping_status}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
         {filtered.length === 0 && (
           <p className="p-12 text-center text-sm text-white/40">
-            Nenhum pedido encontrado.
+            Nenhum registro encontrado.
           </p>
         )}
       </div>
@@ -1159,7 +1241,7 @@ export default function AdminOrders({
           </select>
 
           <span className="text-sm text-white/45">
-            {firstItem}–{lastItem} de {filtered.length} pedidos
+            {firstItem}–{lastItem} de {filtered.length} registros
           </span>
         </div>
 
@@ -1213,7 +1295,7 @@ export default function AdminOrders({
                   Exportar pedidos
                 </h3>
                 <p className="mt-1 text-sm text-white/40">
-                  Escolha quais pedidos deseja incluir no arquivo.
+                  Escolha quais registros deseja incluir no arquivo.
                 </p>
               </div>
 
@@ -1229,7 +1311,7 @@ export default function AdminOrders({
             <div className="space-y-6 p-6">
               <div>
                 <label className="mb-2 block text-sm text-white/60">
-                  Período dos pedidos
+                  Período dos registros
                 </label>
 
                 <select
@@ -1306,6 +1388,7 @@ export default function AdminOrders({
                     <option value="all">Todos</option>
                     <option value="paid">Pago</option>
                     <option value="pending">Pendente</option>
+                    <option value="manual">Envio manual</option>
                     <option value="failed">Falhou</option>
                     <option value="refunded">Reembolsado</option>
                     <option value="disputed">Em contestação</option>
@@ -1346,7 +1429,7 @@ export default function AdminOrders({
                   }
                   className={selectClass}
                 >
-                  <option value="all">Todos os pedidos</option>
+                  <option value="all">Todos os registros</option>
                   <option value="with">Somente com rastreamento</option>
                   <option value="without">Somente sem rastreamento</option>
                 </select>
@@ -1354,13 +1437,13 @@ export default function AdminOrders({
 
               <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-4">
                 <p className="text-sm text-white/50">
-                  Pedidos que serão exportados
+                  Registros que serão exportados
                 </p>
                 <p className="mt-1 text-3xl font-semibold tabular-nums">
                   {exportFiltered.length}
                 </p>
                 <p className="mt-1 text-xs text-white/35">
-                  {exportSource.length} pedido(s) disponíveis antes dos filtros.
+                  {exportSource.length} registro(s) disponíveis antes dos filtros.
                 </p>
               </div>
 
@@ -1420,7 +1503,7 @@ export default function AdminOrders({
 
               {exportFiltered.length === 0 && (
                 <p className="text-sm text-amber-300">
-                  Nenhum pedido corresponde aos filtros escolhidos.
+                  Nenhum registro corresponde aos filtros escolhidos.
                 </p>
               )}
             </div>
@@ -1466,6 +1549,7 @@ function StatusLabel({
     failed: "bg-red-400/10 text-red-300",
     refunded: "bg-white/[0.08] text-white/55",
     disputed: "bg-orange-400/10 text-orange-300",
+    manual: "bg-white/[0.08] text-white/65",
   };
 
   return (

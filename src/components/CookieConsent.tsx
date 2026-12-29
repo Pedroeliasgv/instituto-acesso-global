@@ -5,9 +5,7 @@ import {
   getCookieConsent,
   saveCookieConsent,
   loadAdsense,
-  revokeMetaConsent,
   trackMetaEvent,
-  MARKETING_CONSENT_EVENT,
   type ConsentChoice,
 } from "@/lib/marketing-consent";
 
@@ -23,36 +21,19 @@ export default function CookieConsent() {
   );
 
   useEffect(() => {
-    if (choice === "accepted") {
-      loadAdsense();
-      trackMetaEvent("PageView");
-    }
+    if (choice !== "accepted") return;
+
+    loadAdsense();
+    trackMetaEvent("PageView");
   }, [choice, location.pathname]);
 
   const handleChoice = (newChoice: ConsentChoice) => {
-    const previousChoice = getCookieConsent();
-
     saveCookieConsent(newChoice);
 
-    if (newChoice === "accepted") {
-      setChoice("accepted");
-      setIsOpen(false);
-
-      window.dispatchEvent(
-        new Event(MARKETING_CONSENT_EVENT),
-      );
-
-      return;
-    }
-
-    if (previousChoice === "accepted") {
-      revokeMetaConsent();
-    }
-
-    setChoice("rejected");
+    setChoice(newChoice);
     setIsOpen(false);
 
-    if (previousChoice === "accepted") {
+    if (newChoice === "rejected") {
       window.location.reload();
     }
   };

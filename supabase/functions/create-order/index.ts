@@ -50,6 +50,32 @@ function cleanText(value: unknown) {
   return String(value ?? "").trim();
 }
 
+function cleanMetaCookie(value: unknown): string | null {
+  const cookie = cleanText(value);
+
+  if (
+    !cookie ||
+    cookie.length > 500 ||
+    !/^[a-zA-Z0-9._-]+$/.test(cookie)
+  ) {
+    return null;
+  }
+
+  return cookie;
+}
+
+function cleanUserAgent(value: string | null): string | null {
+  if (!value) return null;
+
+  const userAgent = value.trim();
+
+  if (!userAgent || userAgent.length > 1000) {
+    return null;
+  }
+
+  return userAgent;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -94,6 +120,9 @@ Deno.serve(async (req: Request) => {
       state,
       quantity,
       marketing_consent,
+      meta_tracking_consent,
+      meta_fbp,
+      meta_fbc,
     } = body;
 
     const requiredFields = [
@@ -170,14 +199,39 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Estado inválido." }, 400);
     }
 
-    const consent = marketing_consent === true;
+    // Consentimentos independentes:
+    // marketing_consent: comunicações de marketing.
+    // meta_tracking_consent: mensuração/publicidade da Meta.
+    const marketingConsent = marketing_consent === true;
+    const metaTrackingConsent = meta_tracking_consent === true;
+
+    // Só armazenamos identificadores da Meta quando existe consentimento.
+    const metaFbp = metaTrackingConsent
+      ? cleanMetaCookie(meta_fbp)
+      : null;
+
+    const metaFbc = metaTrackingConsent
+      ? cleanMetaCookie(meta_fbc)
+      : null;
+
+    // Capturado diretamente do cabeçalho HTTP, não do body do navegador.
+    // Só armazenamos quando há consentimento para mensuração da Meta.
+    const metaUserAgent = metaTrackingConsent
+      ? cleanUserAgent(req.headers.get("user-agent"))
+      : null;
+
+    const consentTimestamp = metaTrackingConsent
+      ? new Date().toISOString()
+      : null;
 
     const order = {
       public_token: crypto.randomUUID(),
+
       customer_name: name,
       customer_email: email,
       customer_phone: phone,
       customer_cpf: cpf,
+
       zip_code: cleanCep,
       street: cleanText(street),
       number: cleanText(number),
@@ -185,12 +239,21 @@ Deno.serve(async (req: Request) => {
       neighborhood: cleanText(neighborhood),
       city: cleanText(city),
       state: cleanState,
+
       quantity: bookQuantity,
       unit_price: UNIT_PRICE,
-      marketing_consent: consent,
-      marketing_consent_at: consent
+
+      marketing_consent: marketingConsent,
+      marketing_consent_at: marketingConsent
         ? new Date().toISOString()
         : null,
+
+      meta_tracking_consent: metaTrackingConsent,
+      meta_tracking_consent_at: consentTimestamp,
+      meta_fbp: metaFbp,
+      meta_fbc: metaFbc,
+      meta_user_agent: metaUserAgent,
+
       payment_status: "pending",
     };
 

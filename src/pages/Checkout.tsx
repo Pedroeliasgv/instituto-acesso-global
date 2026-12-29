@@ -10,6 +10,7 @@ import {
 import {
   trackMetaEvent,
   MARKETING_CONSENT_EVENT,
+  getCookieConsent,
 } from "@/lib/marketing-consent";
 import {
   Minus,
@@ -70,6 +71,37 @@ async function invokeStoreFunction<T>(
   }
 
   return data;
+}
+
+function getMetaTrackingData() {
+  if (getCookieConsent() !== "accepted") {
+    return {
+      meta_tracking_consent: false,
+      meta_fbp: null,
+      meta_fbc: null,
+    };
+  }
+
+  const getCookie = (name: string): string | null => {
+    try {
+      const prefix = `${name}=`;
+      const cookie = document.cookie
+        .split("; ")
+        .find((item) => item.startsWith(prefix));
+
+      if (!cookie) return null;
+
+      return decodeURIComponent(cookie.substring(prefix.length));
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    meta_tracking_consent: true,
+    meta_fbp: getCookie("_fbp"),
+    meta_fbc: getCookie("_fbc"),
+  };
 }
 
 function Checkout() {
@@ -415,6 +447,10 @@ function Checkout() {
     setSavingOrder(true);
 
     try {
+      // Captura os identificadores apenas se os cookies opcionais
+      // foram aceitos pelo visitante.
+      const metaTrackingData = getMetaTrackingData();
+
       const data = await invokeStoreFunction<{
         success?: boolean;
         error?: string;
@@ -440,6 +476,8 @@ function Checkout() {
         quantity,
 
         marketing_consent: marketingConsent,
+
+        ...metaTrackingData,
       });
 
       if (
@@ -880,7 +918,7 @@ function Checkout() {
 
               <div className="flex items-center justify-center gap-2 text-center text-[11px] text-[#77736c]">
                 <ShieldCheck size={14} />
-                Seus dados são usados somente para processar o pedido.
+                Seus dados são usados para processar o pedido.
               </div>
             </div>
           </section>
